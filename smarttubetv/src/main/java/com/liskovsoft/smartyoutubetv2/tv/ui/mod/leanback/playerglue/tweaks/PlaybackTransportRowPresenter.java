@@ -649,6 +649,18 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
                     return true;
                 }
             });
+            mProgressBar.setMax(Integer.MAX_VALUE); //current progress will be a fraction of this
+            mControlsDock = (ViewGroup) rootView.findViewById(R.id.controls_dock);
+            mSecondaryControlsDock =
+                    (ViewGroup) rootView.findViewById(R.id.secondary_controls_dock);
+            mDescriptionViewHolder = descriptionPresenter == null ? null :
+                    descriptionPresenter.onCreateViewHolder(mDescriptionDock);
+            if (mDescriptionViewHolder != null) {
+                mDescriptionDock.addView(mDescriptionViewHolder.view);
+            }
+            mThumbsBar = (ThumbsBar) rootView.findViewById(R.id.thumbs_row);
+            mThumbsBarTitle = (TextView) rootView.findViewById(com.liskovsoft.smartyoutubetv2.tv.R.id.thumbs_row_title);
+            mThumbsBarWrapper = (ViewGroup) rootView.findViewById(com.liskovsoft.smartyoutubetv2.tv.R.id.thumbs_row_wrapper);
             mProgressBar.setOnTouchSeekListener(new SeekBar.OnTouchSeekListener() {
                 @Override
                 public void onTouchSeekStart() {
@@ -690,18 +702,6 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
                     }
                 }
             });
-            mProgressBar.setMax(Integer.MAX_VALUE); //current progress will be a fraction of this
-            mControlsDock = (ViewGroup) rootView.findViewById(R.id.controls_dock);
-            mSecondaryControlsDock =
-                    (ViewGroup) rootView.findViewById(R.id.secondary_controls_dock);
-            mDescriptionViewHolder = descriptionPresenter == null ? null :
-                    descriptionPresenter.onCreateViewHolder(mDescriptionDock);
-            if (mDescriptionViewHolder != null) {
-                mDescriptionDock.addView(mDescriptionViewHolder.view);
-            }
-            mThumbsBar = (ThumbsBar) rootView.findViewById(R.id.thumbs_row);
-            mThumbsBarTitle = (TextView) rootView.findViewById(com.liskovsoft.smartyoutubetv2.tv.R.id.thumbs_row_title);
-            mThumbsBarWrapper = (ViewGroup) rootView.findViewById(com.liskovsoft.smartyoutubetv2.tv.R.id.thumbs_row_wrapper);
         }
 
         /**
