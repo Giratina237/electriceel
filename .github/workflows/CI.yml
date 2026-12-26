@@ -14,6 +14,9 @@ env:
   # settings.gradle builds against MediaServiceCore and SharedModules cloned next to this repo (see Build in README.md)
   SIBLINGS_OWNER: cygnusx-1-org
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -147,3 +150,30 @@ jobs:
           name: SmartTube_${{ steps.get_version.outputs.VERSION_NAME }}_x86
           path: ${{ env.APK_DIR }}/*_x86.apk
           if-no-files-found: error
+
+      - name: Publish rolling AirRemote prerelease
+        if: github.ref == 'refs/heads/air-remote'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="latest-air-remote"
+          APKS=()
+          for abi in armeabi-v7a arm64-v8a universal x86; do
+            f=$(ls ./${{ env.APK_DIR }}/*_${abi}.apk | head -n 1)
+            cp "$f" "ElectricEel_beta_${abi}.apk"
+            APKS+=("ElectricEel_beta_${abi}.apk")
+          done
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${APKS[@]}" --clobber --repo "${{ github.repository }}"
+            gh release edit "$TAG" --repo "${{ github.repository }}" \
+              --title "Electric Eel Beta (AirRemote latest)" \
+              --notes "Latest AirRemote build (\`${{ steps.get_version.outputs.VERSION_NAME }}\` from \`${GITHUB_SHA::8}\`)"
+          else
+            gh release create "$TAG" "${APKS[@]}" \
+              --repo "${{ github.repository }}" \
+              --prerelease \
+              --target "$GITHUB_SHA" \
+              --title "Electric Eel Beta (AirRemote latest)" \
+              --notes "Latest AirRemote build (\`${{ steps.get_version.outputs.VERSION_NAME }}\` from \`${GITHUB_SHA::8}\`)"
+          fi
