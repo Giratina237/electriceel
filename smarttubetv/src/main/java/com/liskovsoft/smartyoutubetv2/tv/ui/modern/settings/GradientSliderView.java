@@ -46,7 +46,6 @@ public class GradientSliderView extends View {
     public GradientSliderView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         setFocusable(true);
-        setFocusableInTouchMode(true);
 
         float dp = context.getResources().getDisplayMetrics().density;
         mThumbBorderPaint.setStyle(Paint.Style.STROKE);

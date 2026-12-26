@@ -6,6 +6,7 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
@@ -57,11 +58,32 @@ public class ModernRingFrame extends FrameLayout {
         }
     }
 
+    @Override
+    public boolean onHoverEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_HOVER_ENTER) {
+            setHovered(true);
+            if (getParent() instanceof View) {
+                ((View) getParent()).invalidate();
+            }
+            return true;
+        } else if (action == MotionEvent.ACTION_HOVER_MOVE) {
+            return true;
+        } else if (action == MotionEvent.ACTION_HOVER_EXIT) {
+            setHovered(false);
+            if (getParent() instanceof View) {
+                ((View) getParent()).invalidate();
+            }
+            return true;
+        }
+        return super.onHoverEvent(event);
+    }
+
     /**
      * Drawn by the parent since the frame itself clips to its circle.
      */
     public void drawRing(Canvas canvas) {
-        if (!isFocused()) {
+        if (!isFocused() && !isHovered()) {
             return;
         }
 

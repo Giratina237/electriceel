@@ -358,6 +358,25 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
             return mSeekAccelerator.nextStepMs(mPlayerData.getSeekIncrementMs(), isKeyRepeat);
         }
 
+        void updateThumbsForPosition(long newPos) {
+            if (mPositionsLength <= 0 || mPositions == null || mThumbsBar == null) {
+                return;
+            }
+            int totalNum = mThumbsBar.getChildCount();
+            if (totalNum <= 0 || (totalNum & 1) == 0) {
+                return;
+            }
+            int idx = Arrays.binarySearch(mPositions, 0, mPositionsLength, newPos);
+            int thumbHeroIndex;
+            if (idx >= 0) {
+                thumbHeroIndex = idx;
+            } else {
+                int insertIndex = -1 - idx;
+                thumbHeroIndex = Math.max(0, Math.min(insertIndex, mPositionsLength - 1));
+            }
+            updateThumbsInSeek(thumbHeroIndex, thumbHeroIndex >= mThumbHeroIndex);
+        }
+
         void updateThumbsInSeek(int thumbHeroIndex, boolean forward) {
             if (mThumbHeroIndex == thumbHeroIndex) {
                 return;
@@ -628,6 +647,47 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
                     mSeekClient.onSeekPositionChanged((long)((double) (progress) / Integer.MAX_VALUE * mTotalTimeInMs));
                     mSeekClient.onSeekFinished(false);
                     return true;
+                }
+            });
+            mProgressBar.setOnTouchSeekListener(new SeekBar.OnTouchSeekListener() {
+                @Override
+                public void onTouchSeekStart() {
+                    if (!startSeek()) {
+                        return;
+                    }
+                    int previewMode = mPlayerData.getSeekPreviewMode();
+                    if (previewMode != PlayerData.SEEK_PREVIEW_NONE && mPositionsLength > 0) {
+                        boolean carousel = previewMode == PlayerData.SEEK_PREVIEW_CAROUSEL_SLOW
+                                || previewMode == PlayerData.SEEK_PREVIEW_CAROUSEL_FAST;
+                        mThumbsBar.setNumberOfThumbs(carousel ? -1 : 1);
+                        mThumbsBar.setThumbsRotation(mPlayerData.getRotationAngle());
+                        mThumbsBarWrapper.setVisibility(View.VISIBLE);
+                    }
+                }
+
+                @Override
+                public void onTouchSeekProgress(int progress) {
+                    if (!mInSeek && !startSeek()) {
+                        return;
+                    }
+                    long newPos = Math.round((double) progress / Integer.MAX_VALUE * mTotalTimeInMs);
+                    if (newPos < 0) {
+                        newPos = 0;
+                    } else if (newPos > mTotalTimeInMs) {
+                        newPos = mTotalTimeInMs;
+                    }
+                    updateThumbsForPosition(newPos);
+                    mSeekClient.onSeekPositionChanged(newPos);
+                }
+
+                @Override
+                public void onTouchSeekStop(boolean cancelled) {
+                    stopSeek(cancelled);
+                    if (mControlsMode == CONTROLS_MODE_FULL) {
+                        mThumbsBarWrapper.setVisibility(View.INVISIBLE);
+                        mThumbsBar.clearThumbBitmaps();
+                        mShownThumbHeroIndex = -1;
+                    }
                 }
             });
             mProgressBar.setMax(Integer.MAX_VALUE); //current progress will be a fraction of this

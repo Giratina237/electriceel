@@ -104,6 +104,20 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             mRowPresenter = new CustomListRowPresenter();
             mRowPresenter.enableImageHold(mImageHold);
             mRowPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
+            mRowPresenter.setOnRowScrollListener((row, lastVisible) -> {
+                if (row.getAdapter() instanceof VideoGroupObjectAdapter) {
+                    VideoGroupObjectAdapter adapter = (VideoGroupObjectAdapter) row.getAdapter();
+                    if (adapter.size() > 0) {
+                        Video last = (Video) adapter.get(adapter.size() - 1);
+                        int continuation = mRowContinuation.onScrolledTo(adapter, lastVisible);
+                        if (continuation == RowContinuation.END) {
+                            mMainPresenter.onScrollEnd(last);
+                        } else if (continuation == RowContinuation.NEAR_END) {
+                            mMainPresenter.onScrollNearEnd(last);
+                        }
+                    }
+                }
+            });
 
             ClassPresenterSelector presenterSelector = new ClassPresenterSelector();
             presenterSelector.addClassPresenter(ListRow.class, mRowPresenter);

@@ -12,7 +12,6 @@
     android:background="@drawable/modern_mic_circle"
     android:contentDescription="@string/context_menu_videos"
     android:focusable="true"
-    android:focusableInTouchMode="true"
     android:padding="9dp"
     android:src="@drawable/modern_ic_smart_display"
     app:tint="@color/modern_top_bar_content"

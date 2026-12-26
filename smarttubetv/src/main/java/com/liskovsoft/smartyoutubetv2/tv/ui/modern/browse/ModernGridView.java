@@ -10,6 +10,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
@@ -31,6 +32,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.modern.common.ModernStyle;
 import com.liskovsoft.smartyoutubetv2.tv.ui.modern.common.ModernTheme;
 import com.liskovsoft.smartyoutubetv2.tv.ui.modern.common.ModernTiles;
 import com.liskovsoft.smartyoutubetv2.tv.ui.modern.widgets.ModernVideoCard;
+import com.liskovsoft.smartyoutubetv2.tv.util.RowContinuation;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 
@@ -59,6 +61,7 @@ public class ModernGridView extends FrameLayout implements ModernSection {
     private boolean mChannelGrid;
     private int mPendingPosition = -1;
     private Video mPendingItem;
+    private Object mLastScrollEndItem;
     private boolean mSoftReplace;
     private boolean mStale;
 
@@ -109,6 +112,14 @@ public class ModernGridView extends FrameLayout implements ModernSection {
             @Override
             public void onChildViewHolderSelected(RecyclerView parent, RecyclerView.ViewHolder child, int position, int subposition) {
                 onItemSelected(position);
+            }
+        });
+        mGridView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                if (dy > 0) {
+                    checkScrollEnd(RowContinuation.lastVisiblePosition(recyclerView));
+                }
             }
         });
 
@@ -290,6 +301,7 @@ public class ModernGridView extends FrameLayout implements ModernSection {
     @Override
     public void clear() {
         mStale = false;
+        mLastScrollEndItem = null;
         mGridView.animate().cancel();
         mGridView.setAlpha(1f);
         mAdapter.clear();
@@ -380,6 +392,21 @@ public class ModernGridView extends FrameLayout implements ModernSection {
 
         if (position > mAdapter.size() - ViewUtil.GRID_SCROLL_CONTINUE_NUM) {
             mPresenter.onScrollEnd((Video) mAdapter.get(mAdapter.size() - 1));
+        }
+    }
+
+    private void checkScrollEnd(int lastVisible) {
+        int size = mAdapter.size();
+        if (size <= 0 || lastVisible < 0) {
+            return;
+        }
+
+        if (lastVisible >= size - ViewUtil.GRID_SCROLL_CONTINUE_NUM) {
+            Object last = mAdapter.get(size - 1);
+            if (last != mLastScrollEndItem) {
+                mLastScrollEndItem = last;
+                mPresenter.onScrollEnd((Video) last);
+            }
         }
     }
 }

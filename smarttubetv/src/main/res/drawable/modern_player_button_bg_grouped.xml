@@ -6,5 +6,10 @@
             <solid android:color="?attr/modernFocusedPill" />
         </shape>
     </item>
+    <item android:state_hovered="true">
+        <shape android:shape="oval">
+            <solid android:color="?attr/modernFocusedPill" />
+        </shape>
+    </item>
     <item android:drawable="@android:color/transparent" />
 </selector>

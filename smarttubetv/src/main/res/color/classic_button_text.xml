@@ -2,5 +2,6 @@
 <!-- A classic skin button's text: dark on the focused fill (classic_button_tint), as on a focused card, white otherwise -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:color="@color/card_selected_text_grey" android:state_focused="true" />
+    <item android:color="@color/card_selected_text_grey" android:state_hovered="true" />
     <item android:color="@color/card_default_text" />
 </selector>

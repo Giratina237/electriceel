@@ -18,6 +18,7 @@ import android.text.style.ForegroundColorSpan;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
@@ -335,7 +336,7 @@ public class ModernVideoCard extends LinearLayout implements ScreensaverManager.
         setTextOrHide(mLine2, meta.line2);
         mLine2Container.setVisibility(meta.label == null && meta.line2 == null ? View.GONE : View.VISIBLE);
         // The line with the markers
-        applyTextState(isFocused(), true);
+        applyTextState(isHighlighted(), true);
     }
 
     /**
@@ -426,7 +427,7 @@ public class ModernVideoCard extends LinearLayout implements ScreensaverManager.
         if (scroll && mTitleAutoScroll && mTitle.getLayout() == null) {
             // Not measured yet: whether it's cut is known after the layout
             mTitle.post(() -> {
-                if (isFocused() && !ScreensaverManager.isDimmed() && mTitle.getLayout() != null) {
+                if (isHighlighted() && !ScreensaverManager.isDimmed() && mTitle.getLayout() != null) {
                     setTitleScrolling(true);
                 }
             });
@@ -460,15 +461,42 @@ public class ModernVideoCard extends LinearLayout implements ScreensaverManager.
         return mThumbFrame.getLayoutParams().height;
     }
 
+    private boolean isHighlighted() {
+        return isFocused() || isHovered();
+    }
+
+    private void updateVisualHighlight() {
+        boolean active = isHighlighted();
+        applyTextState(active, false);
+        invalidate(); // the text area
+        animateRing(active ? 1 : 0);
+        // A tab has its name in the tile, the title below is hidden
+        setTitleScrolling(active && mKind != KIND_TAB && !ScreensaverManager.isDimmed());
+    }
+
+    @Override
+    public boolean onHoverEvent(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_HOVER_ENTER:
+                setHovered(true);
+                updateVisualHighlight();
+                return true;
+            case MotionEvent.ACTION_HOVER_MOVE:
+                return true;
+            case MotionEvent.ACTION_HOVER_EXIT:
+                setHovered(false);
+                updateVisualHighlight();
+                return true;
+            default:
+                return super.onHoverEvent(event);
+        }
+    }
+
     @Override
     protected void onFocusChanged(boolean gainFocus, int direction, @Nullable android.graphics.Rect previouslyFocusedRect) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
 
-        applyTextState(gainFocus, false);
-        invalidate(); // the text area
-        animateRing(gainFocus ? 1 : 0);
-        // A tab has its name in the tile, the title below is hidden
-        setTitleScrolling(gainFocus && mKind != KIND_TAB && !ScreensaverManager.isDimmed());
+        updateVisualHighlight();
 
         if (gainFocus) {
             if (mKind == KIND_VIDEO && mVideo != null && mVideo.videoId != null) {
@@ -700,7 +728,7 @@ public class ModernVideoCard extends LinearLayout implements ScreensaverManager.
         float right = mThumbFrame.getRight();
         float top = mThumbFrame.getBottom() - mThumbRadius;
         float bottom = getHeight();
-        mBoxPaint.setColor(isFocused() ? mBoxFocusedColor : mBoxColor);
+        mBoxPaint.setColor(isHighlighted() ? mBoxFocusedColor : mBoxColor);
         mRect.set(left, top, right, bottom);
         canvas.drawRoundRect(mRect, mThumbRadius, mThumbRadius, mBoxPaint);
         canvas.drawRect(left, top, right, Math.min(bottom, top + mThumbRadius), mBoxPaint);

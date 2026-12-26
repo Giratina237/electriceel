@@ -157,6 +157,28 @@ public class EndScreenView extends FrameLayout {
     }
 
     /**
+     * Returns true when the screen coordinates land on a visible end-screen card.
+     */
+    public boolean hitTestCard(float rawX, float rawY) {
+        if (!hasCards()) {
+            return false;
+        }
+
+        int[] loc = new int[2];
+        for (Card card : mCards.values()) {
+            View v = card.view;
+            if (v.getVisibility() == VISIBLE && v.getWidth() > 0 && v.getHeight() > 0) {
+                v.getLocationOnScreen(loc);
+                if (rawX >= loc[0] && rawX < loc[0] + v.getWidth()
+                        && rawY >= loc[1] && rawY < loc[1] + v.getHeight()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * The cards have the focus (see {@link #enter()})
      */
     public boolean isActive() {
@@ -476,6 +498,7 @@ public class EndScreenView extends FrameLayout {
 
         StateListDrawable result = new StateListDrawable();
         result.addState(new int[] {android.R.attr.state_focused}, ring);
+        result.addState(new int[] {android.R.attr.state_hovered}, ring);
         result.addState(new int[] {}, new ColorDrawable(Color.TRANSPARENT));
         return result;
     }

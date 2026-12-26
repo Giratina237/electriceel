@@ -2,5 +2,6 @@
 <!-- Hint of the search field: dark on its white pill when focused -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:color="?attr/modernOnFocusedPill50" android:state_focused="true" />
+    <item android:color="?attr/modernOnFocusedPill50" android:state_hovered="true" />
     <item android:color="?attr/modernSurface30" />
 </selector>

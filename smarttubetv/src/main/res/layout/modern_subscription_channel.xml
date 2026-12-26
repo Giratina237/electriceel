@@ -4,7 +4,6 @@
     android:layout_height="@dimen/modern_subs_item_height"
     android:background="@drawable/modern_suggestion_bg"
     android:focusable="true"
-    android:focusableInTouchMode="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="@dimen/modern_search_suggestion_icon_start"

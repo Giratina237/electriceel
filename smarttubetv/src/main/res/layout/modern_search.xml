@@ -27,7 +27,6 @@
                 android:background="@drawable/modern_mic_circle"
                 android:contentDescription="@string/settings_search"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:padding="9dp"
                 android:src="@drawable/modern_ic_mic"
                 app:tint="@color/modern_top_bar_content" />
@@ -64,7 +63,6 @@
                 android:background="@drawable/modern_mic_circle"
                 android:contentDescription="@string/settings_search"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:padding="9dp"
                 android:src="@drawable/modern_ic_tune"
                 app:tint="@color/modern_top_bar_content" />

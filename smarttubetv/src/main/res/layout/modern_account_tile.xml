@@ -13,8 +13,7 @@
         android:layout_width="@dimen/modern_picker_avatar"
         android:layout_height="@dimen/modern_picker_avatar"
         android:background="@drawable/modern_account_circle"
-        android:focusable="true"
-        android:focusableInTouchMode="true">
+        android:focusable="true">
 
         <ImageView
             android:id="@+id/modern_account_avatar"
@@ -66,7 +65,6 @@
         android:background="@drawable/modern_player_button_bg"
         android:contentDescription="@string/settings_accounts"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:padding="@dimen/modern_picker_gear_padding"
         android:src="@drawable/modern_ic_settings"
         app:tint="@color/modern_top_bar_content"

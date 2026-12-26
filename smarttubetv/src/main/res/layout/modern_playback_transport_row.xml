@@ -152,8 +152,7 @@
             android:layout_width="match_parent"
             android:layout_height="@dimen/modern_player_seek_height"
             android:layout_marginTop="@dimen/modern_player_seek_top"
-            android:focusable="true"
-            android:focusableInTouchMode="true" />
+            android:focusable="true" />
 
         <!-- Both docks share one parent: left/right navigation searches inside it -->
         <FrameLayout

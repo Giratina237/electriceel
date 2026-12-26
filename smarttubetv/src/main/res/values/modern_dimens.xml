@@ -144,9 +144,9 @@
     <dimen name="modern_player_pill_text">12sp</dimen>
     <dimen name="modern_player_label_top">7dp</dimen>
     <dimen name="modern_player_scrim_top">243dp</dimen>
-    <dimen name="modern_player_seek_height">13.5dp</dimen>
-    <dimen name="modern_player_seek_top">4dp</dimen>
-    <dimen name="modern_player_seek_bottom">6.5dp</dimen>
+    <dimen name="modern_player_seek_height">32dp</dimen>
+    <dimen name="modern_player_seek_top">-5.25dp</dimen>
+    <dimen name="modern_player_seek_bottom">-2.75dp</dimen>
     <!-- The most replayed graph, its highest point above the middle of the bar: past the top of the seek bar (6.75dp) and its top
          margin (4dp), 1.25dp into the bottom of the time row, under the digits of the times -->
     <dimen name="modern_player_heatmap_height">12dp</dimen>

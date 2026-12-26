@@ -2,5 +2,6 @@
 <!-- The total time label: on the pill of the focused live indicator (#135), else the color of Modern.Player.Time -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:color="?attr/modernOnFocusedPill" android:state_focused="true" />
+    <item android:color="?attr/modernOnFocusedPill" android:state_hovered="true" />
     <item android:color="@color/modern_text_secondary" />
 </selector>

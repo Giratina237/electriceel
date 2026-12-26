@@ -5,7 +5,6 @@
     android:clipChildren="false"
     android:clipToPadding="false"
     android:focusable="true"
-    android:focusableInTouchMode="true"
     android:orientation="vertical">
 
     <!-- Left to right in every language, as the badges of the classic cards: the duration at the bottom right, the watched

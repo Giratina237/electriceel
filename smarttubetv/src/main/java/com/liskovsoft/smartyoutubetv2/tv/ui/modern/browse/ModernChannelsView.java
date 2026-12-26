@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.leanback.widget.BaseGridView;
 import androidx.leanback.widget.ItemBridgeAdapter;
@@ -20,6 +21,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.interfaces.VideoGroupPresenter;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.tv.adapter.HeaderVideoGroupObjectAdapter;
+import com.liskovsoft.smartyoutubetv2.tv.util.RowContinuation;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 /**
@@ -45,6 +47,7 @@ public class ModernChannelsView extends ModernSideListView {
     private Video mShownChannel;
     private int mPendingPosition = -1;
     private Video mPendingItem;
+    private Video mLastScrollEndChannel;
     private final Runnable mLoadSelected = this::loadSelected;
 
     public ModernChannelsView(Context context, String title, VideoGroupPresenter presenter, PresenterSelector cardPresenter) {
@@ -77,6 +80,22 @@ public class ModernChannelsView extends ModernSideListView {
             @Override
             public void onChildViewHolderSelected(RecyclerView parent, RecyclerView.ViewHolder child, int position, int subposition) {
                 onChannelSelected(position);
+            }
+        });
+        mList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                if (dy > 0 && TextUtils.isEmpty(mFilter)) {
+                    int size = mChannels.size();
+                    int lastVisible = RowContinuation.lastVisiblePosition(recyclerView);
+                    if (size > 0 && lastVisible >= size - ViewUtil.GRID_SCROLL_CONTINUE_NUM) {
+                        Video last = channelAt(size - 1);
+                        if (last != null && last != mLastScrollEndChannel) {
+                            mLastScrollEndChannel = last;
+                            mPresenter.onScrollEnd(last);
+                        }
+                    }
+                }
             }
         });
         setColumn(mList);
@@ -130,6 +149,7 @@ public class ModernChannelsView extends ModernSideListView {
         mHandler.removeCallbacks(mLoadSelected);
         mChannels.clear();
         mShownChannel = null;
+        mLastScrollEndChannel = null;
         super.clear();
     }
 

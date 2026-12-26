@@ -4,23 +4,30 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.leanback.widget.SinglePresenterSelector;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.liskovsoft.sharedutils.helpers.KeyHelpers;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
@@ -66,6 +73,8 @@ public class ModernSearchFragment extends Fragment implements SearchView {
     private View mMic;
     private ModernVoiceMic mVoiceMic;
     private View mFilters;
+    private View mRestoreSearchPill;
+    private boolean mHeaderHidden;
     private boolean mFocusResultsPending;
     private boolean mIsFragmentCreated;
     /**
@@ -114,6 +123,7 @@ public class ModernSearchFragment extends Fragment implements SearchView {
         mResults = new ModernRowsView(requireContext(), mPresenter, new SinglePresenterSelector(cardPresenter));
         ((FrameLayout) root.findViewById(R.id.modern_search_results)).addView(mResults);
         updateResultsFocusability();
+        attachRestoreHeaderAffordance((FrameLayout) root);
 
         mMic = root.findViewById(R.id.modern_search_mic);
         mVoiceMic = new ModernVoiceMic(root.findViewById(R.id.modern_search_mic));
@@ -515,7 +525,16 @@ public class ModernSearchFragment extends Fragment implements SearchView {
             return;
         }
 
-        float target = isInside(focused, mResults) ?
+        setHeaderHidden(isInside(focused, mResults));
+    }
+
+    private void setHeaderHidden(boolean hidden) {
+        if (mPage == null) {
+            return;
+        }
+
+        mHeaderHidden = hidden;
+        float target = hidden ?
                 getResources().getDimension(R.dimen.modern_first_shelf_y) - getResources().getDimension(R.dimen.modern_search_results_top) : 0;
 
         if (mPage.getTranslationY() != target) {
@@ -527,6 +546,77 @@ public class ModernSearchFragment extends Fragment implements SearchView {
                 view.animate().alpha(alpha).setDuration(ModernTheme.ANIM_FAST_MS);
             }
         }
+
+        if (mRestoreSearchPill != null) {
+            mRestoreSearchPill.setVisibility(hidden ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /**
+     * Pointer / AirRemote escape hatch: restores the translated-off search bar via downward drag at top or a compact pill button.
+     */
+    private void attachRestoreHeaderAffordance(FrameLayout root) {
+        LinearLayout pill = new LinearLayout(requireContext());
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setBackgroundResource(R.drawable.modern_player_pill_bg);
+        int padH = getResources().getDimensionPixelSize(R.dimen.modern_badge_padding_h) * 4;
+        int padV = getResources().getDimensionPixelSize(R.dimen.modern_badge_padding_h) * 2;
+        pill.setPadding(padH, padV, padH, padV);
+        pill.setFocusable(false);
+        pill.setClickable(true);
+        pill.setVisibility(View.GONE);
+
+        ImageView icon = new ImageView(requireContext());
+        int iconSize = getResources().getDimensionPixelSize(R.dimen.modern_rail_icon_size);
+        icon.setImageResource(R.drawable.modern_ic_chevron_right);
+        icon.setRotation(-90f);
+        icon.setDuplicateParentStateEnabled(true);
+        ImageViewCompat.setImageTintList(icon, ContextCompat.getColorStateList(requireContext(), R.color.modern_pill_text));
+        pill.addView(icon, new LinearLayout.LayoutParams(iconSize, iconSize));
+
+        TextView label = new TextView(requireContext());
+        label.setText(R.string.settings_search);
+        label.setTextColor(ContextCompat.getColorStateList(requireContext(), R.color.modern_pill_text));
+        label.setDuplicateParentStateEnabled(true);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        labelParams.setMarginStart(getResources().getDimensionPixelSize(R.dimen.modern_channel_pill_icon_gap));
+        pill.addView(label, labelParams);
+
+        pill.setOnClickListener(v -> {
+            setHeaderHidden(false);
+            mField.requestFocus();
+        });
+
+        FrameLayout.LayoutParams pillParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        pillParams.topMargin = getResources().getDimensionPixelSize(R.dimen.modern_topbar_top);
+        pillParams.setMarginEnd(getResources().getDimensionPixelSize(R.dimen.modern_content_left));
+        root.addView(pill, pillParams);
+        mRestoreSearchPill = pill;
+
+        int slop = ViewConfiguration.get(requireContext()).getScaledTouchSlop();
+        mResults.getShelvesView().addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
+            private float mDownY;
+            private boolean mTracking;
+
+            @Override
+            public boolean onInterceptTouchEvent(@NonNull RecyclerView rv, @NonNull MotionEvent e) {
+                int action = e.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    mDownY = e.getY();
+                    mTracking = mHeaderHidden && mResults.isScrolledToTop();
+                } else if (action == MotionEvent.ACTION_MOVE && mTracking) {
+                    if (e.getY() - mDownY > slop * 2 && mResults.isScrolledToTop()) {
+                        mTracking = false;
+                        setHeaderHidden(false);
+                    }
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    mTracking = false;
+                }
+                return false;
+            }
+        });
     }
 
     private static boolean isInside(View view, View parent) {

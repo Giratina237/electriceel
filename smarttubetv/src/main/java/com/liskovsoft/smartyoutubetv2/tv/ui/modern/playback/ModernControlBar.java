@@ -9,9 +9,11 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
@@ -46,6 +48,8 @@ public class ModernControlBar extends ControlBar {
      * The social group is laid out after the left group, in the start pill (else before the other group, in the end pill).
      */
     private boolean mSocialAtStart;
+    @Nullable
+    private View mHoveredChild;
 
     public ModernControlBar(Context context, AttributeSet attrs) {
         this(context, attrs, 0);
@@ -361,25 +365,63 @@ public class ModernControlBar extends ControlBar {
         }
     }
 
+    @Override
+    public boolean dispatchHoverEvent(MotionEvent event) {
+        boolean handled = super.dispatchHoverEvent(event);
+        View hovered = findHoveredChild();
+        if (hovered != mHoveredChild) {
+            mHoveredChild = hovered;
+            invalidate();
+        }
+        return handled;
+    }
+
+    @Nullable
+    private View findHoveredChild() {
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (child.getVisibility() == View.VISIBLE && hasHover(child)) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasHover(View view) {
+        if (view.isHovered()) {
+            return true;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (hasHover(group.getChildAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private void drawFocusedLabel(Canvas canvas) {
         if (!mLabelsEnabled) {
             return;
         }
 
-        View focused = getFocusedChild();
+        View active = mHoveredChild != null && mHoveredChild.getVisibility() == View.VISIBLE && hasHover(mHoveredChild)
+                ? mHoveredChild : getFocusedChild();
 
-        if (focused == null || !focused.hasFocus()) {
+        if (active == null || (!hasHover(active) && !active.hasFocus())) {
             return;
         }
 
-        Object label = focused.getTag(R.id.modern_action_label);
+        Object label = active.getTag(R.id.modern_action_label);
 
         if (!(label instanceof CharSequence)) {
             return;
         }
 
-        float x = (focused.getLeft() + focused.getRight()) / 2f;
-        float y = focused.getBottom() + mLabelTop - mLabelPaint.ascent();
+        float x = (active.getLeft() + active.getRight()) / 2f;
+        float y = active.getBottom() + mLabelTop - mLabelPaint.ascent();
         canvas.drawText(label.toString(), x, y, mLabelPaint);
     }
 }

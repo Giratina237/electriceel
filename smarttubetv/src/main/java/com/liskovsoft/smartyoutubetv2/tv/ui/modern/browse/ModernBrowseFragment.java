@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -140,12 +141,37 @@ public class ModernBrowseFragment extends Fragment implements BrowseView, Modern
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         FrameLayout root = new FrameLayout(requireContext()) {
+            private boolean mCollapseRailOnTouchEnd;
+
             @Override
             public boolean dispatchKeyEvent(KeyEvent event) {
                 if (event.getAction() == KeyEvent.ACTION_DOWN && routeKey(event.getKeyCode())) {
                     return true;
                 }
                 return super.dispatchKeyEvent(event);
+            }
+
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                boolean collapseAfter = false;
+                if (mRail != null && mRail.isExpanded()) {
+                    int action = event.getActionMasked();
+                    if (action == MotionEvent.ACTION_DOWN) {
+                        float fromStart = ModernRtl.isRtl(this) ? getWidth() - event.getX() : event.getX();
+                        mCollapseRailOnTouchEnd = fromStart >= mRail.getWidth();
+                    } else if (mCollapseRailOnTouchEnd && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
+                        mCollapseRailOnTouchEnd = false;
+                        collapseAfter = true;
+                    }
+                } else {
+                    mCollapseRailOnTouchEnd = false;
+                }
+
+                boolean handled = super.dispatchTouchEvent(event);
+                if (collapseAfter && mRail != null && mRail.isExpanded()) {
+                    mRail.collapse();
+                }
+                return handled;
             }
         };
 

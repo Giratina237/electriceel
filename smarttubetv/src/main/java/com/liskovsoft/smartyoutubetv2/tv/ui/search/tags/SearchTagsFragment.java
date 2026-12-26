@@ -103,6 +103,22 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
         mCardPresenter.setOnItemViewLongPressedListener(listener);
         mShortsPresenter.setOnItemViewLongPressedListener(listener);
         setSearchTagsLongPressListener(listener);
+        if (getResultsPresenter() != null) {
+            getResultsPresenter().setOnRowScrollListener((row, lastVisible) -> {
+                if (row.getAdapter() instanceof VideoGroupObjectAdapter) {
+                    VideoGroupObjectAdapter adapter = (VideoGroupObjectAdapter) row.getAdapter();
+                    if (adapter.size() > 0) {
+                        Video last = (Video) adapter.get(adapter.size() - 1);
+                        int continuation = mRowContinuation.onScrolledTo(adapter, lastVisible);
+                        if (continuation == RowContinuation.END) {
+                            mSearchPresenter.onScrollEnd(last);
+                        } else if (continuation == RowContinuation.NEAR_END) {
+                            mSearchPresenter.onScrollNearEnd(last);
+                        }
+                    }
+                }
+            });
+        }
     }
 
     @Override

@@ -111,6 +111,10 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
         }
     }
 
+    protected CustomListRowPresenter getResultsPresenter() {
+        return mResultsPresenter;
+    }
+
     /**
      * The hold of the rows, for the presenters of their cards (see VideoCardPresenter.enableImageHold)
      */

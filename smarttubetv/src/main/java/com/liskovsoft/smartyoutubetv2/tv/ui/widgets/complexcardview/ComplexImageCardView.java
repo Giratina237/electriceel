@@ -2,9 +2,12 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.widgets.complexcardview;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.ViewOutlineProvider;
 import android.widget.ImageView.ScaleType;
 import android.widget.TextView;
@@ -21,6 +24,8 @@ public class ComplexImageCardView extends ImageCardView {
     private boolean mIsBadgeEnabled;
     private boolean mIsContentHidden;
     private ViewOutlineProvider mOutlineProvider;
+    private Paint mHoverPaint;
+    private float mHoverStrokeWidth;
 
     public ComplexImageCardView(Context context) {
         super(context);
@@ -43,6 +48,43 @@ public class ComplexImageCardView extends ImageCardView {
     private void init() {
         mComplexImageView = findViewById(R.id.main_image_wrapper);
         mHandler = new Handler(Looper.getMainLooper());
+        mHoverStrokeWidth = 2f * getResources().getDisplayMetrics().density;
+        mHoverPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mHoverPaint.setStyle(Paint.Style.STROKE);
+        mHoverPaint.setStrokeWidth(mHoverStrokeWidth);
+        mHoverPaint.setColor(Color.WHITE);
+    }
+
+    @Override
+    public boolean onHoverEvent(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_HOVER_ENTER:
+                setHovered(true);
+                if (!isFocused()) {
+                    animate().scaleX(1.04f).scaleY(1.04f).setDuration(120).start();
+                }
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_HOVER_MOVE:
+                return true;
+            case MotionEvent.ACTION_HOVER_EXIT:
+                setHovered(false);
+                if (!isFocused()) {
+                    animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                }
+                invalidate();
+                return true;
+            default:
+                return super.onHoverEvent(event);
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        animate().cancel();
+        setScaleX(1f);
+        setScaleY(1f);
+        super.onDetachedFromWindow();
     }
 
     private void enableTitleAnimation(boolean enable) {
@@ -247,6 +289,10 @@ public class ComplexImageCardView extends ImageCardView {
     protected void dispatchDraw(Canvas canvas) {
         if (!mIsContentHidden) {
             super.dispatchDraw(canvas);
+            if (isHovered() && !isFocused() && mHoverPaint != null) {
+                float half = mHoverStrokeWidth / 2f;
+                canvas.drawRect(half, half, getWidth() - half, getHeight() - half, mHoverPaint);
+            }
         }
     }
 }

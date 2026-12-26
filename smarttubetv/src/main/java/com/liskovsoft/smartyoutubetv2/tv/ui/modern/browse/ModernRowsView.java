@@ -111,8 +111,36 @@ public class ModernRowsView extends FrameLayout implements ModernSection, ShelfL
                 setFocusedShelf(position);
             }
         });
+        mShelvesView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                if (dy > 0) {
+                    int lastShelf = RowContinuation.lastVisiblePosition(recyclerView);
+                    if (lastShelf >= 0 && lastShelf >= mModel.size() - 2) {
+                        ShelfListModel.Shelf shelf = mModel.get(mModel.size() - 1);
+                        VideoGroupObjectAdapter adapter = shelf.getAdapter();
+                        if (adapter.size() > 0) {
+                            int continuation = mContinuation.onScrolledTo(adapter, adapter.size() - 1);
+                            if (continuation == RowContinuation.END) {
+                                mPresenter.onScrollEnd((Video) adapter.get(adapter.size() - 1));
+                            } else if (continuation == RowContinuation.NEAR_END) {
+                                mPresenter.onScrollNearEnd((Video) adapter.get(adapter.size() - 1));
+                            }
+                        }
+                    }
+                }
+            }
+        });
 
         addView(mShelvesView, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
+    public VerticalGridView getShelvesView() {
+        return mShelvesView;
+    }
+
+    public boolean isScrolledToTop() {
+        return !mShelvesView.canScrollVertically(-1);
     }
 
     @Override
@@ -330,6 +358,31 @@ public class ModernRowsView extends FrameLayout implements ModernSection, ShelfL
                     onItemSelected(position);
                 }
             });
+            mItems.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                    if (dx != 0) {
+                        checkShelfScrollEnd(RowContinuation.lastVisiblePosition(recyclerView));
+                    }
+                }
+            });
+        }
+
+        private void checkShelfScrollEnd(int lastVisible) {
+            int shelfPosition = getAdapterPosition();
+            if (shelfPosition == RecyclerView.NO_POSITION || shelfPosition >= mModel.size() || lastVisible < 0) {
+                return;
+            }
+            VideoGroupObjectAdapter adapter = mModel.get(shelfPosition).getAdapter();
+            if (adapter.size() <= 0) {
+                return;
+            }
+            int continuation = mContinuation.onScrolledTo(adapter, lastVisible);
+            if (continuation == RowContinuation.END) {
+                mPresenter.onScrollEnd((Video) adapter.get(adapter.size() - 1));
+            } else if (continuation == RowContinuation.NEAR_END) {
+                mPresenter.onScrollNearEnd((Video) adapter.get(adapter.size() - 1));
+            }
         }
 
         void bind(ShelfListModel.Shelf shelf, int position) {

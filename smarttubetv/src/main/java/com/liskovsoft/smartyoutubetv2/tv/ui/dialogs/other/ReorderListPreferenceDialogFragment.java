@@ -83,6 +83,24 @@ public class ReorderListPreferenceDialogFragment extends LeanbackListPreferenceD
             View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.dialog_list_preference_item_reorder, parent, false);
             ViewHolder holder = new ViewHolder(view, this);
             holder.getContainer().setOnKeyListener((v, keyCode, event) -> onKey(holder, keyCode, event));
+            View moveUp = view.findViewById(R.id.reorder_move_up);
+            if (moveUp != null) {
+                moveUp.setOnClickListener(v -> {
+                    int pos = holder.getAdapterPosition();
+                    if (pos != RecyclerView.NO_POSITION) {
+                        move(pos, pos - 1);
+                    }
+                });
+            }
+            View moveDown = view.findViewById(R.id.reorder_move_down);
+            if (moveDown != null) {
+                moveDown.setOnClickListener(v -> {
+                    int pos = holder.getAdapterPosition();
+                    if (pos != RecyclerView.NO_POSITION) {
+                        move(pos, pos + 1);
+                    }
+                });
+            }
             return holder;
         }
 
@@ -92,6 +110,18 @@ public class ReorderListPreferenceDialogFragment extends LeanbackListPreferenceD
             ImageView handle = holder.itemView.findViewById(R.id.reorder_handle);
             handle.setImageResource(position == mPickedPosition ?
                     R.drawable.dialog_list_preference_item_reorder_move : R.drawable.dialog_list_preference_item_reorder_handle);
+            View moveUp = holder.itemView.findViewById(R.id.reorder_move_up);
+            if (moveUp != null) {
+                boolean canUp = position > 0;
+                moveUp.setEnabled(canUp);
+                moveUp.setAlpha(canUp ? 1f : 0.3f);
+            }
+            View moveDown = holder.itemView.findViewById(R.id.reorder_move_down);
+            if (moveDown != null) {
+                boolean canDown = position < mOrder.size() - 1;
+                moveDown.setEnabled(canDown);
+                moveDown.setAlpha(canDown ? 1f : 0.3f);
+            }
         }
 
         @Override
@@ -157,14 +187,18 @@ public class ReorderListPreferenceDialogFragment extends LeanbackListPreferenceD
         }
 
         private void move(int from, int to) {
-            if (to < 0 || to >= mOrder.size()) {
+            if (from < 0 || from >= mOrder.size() || to < 0 || to >= mOrder.size()) {
                 return;
             }
 
             mOrder.add(to, mOrder.remove(from));
-            mPickedPosition = to;
+            if (mPickedPosition == from) {
+                mPickedPosition = to;
+            } else if (mPickedPosition == to) {
+                mPickedPosition = from;
+            }
             notifyItemMoved(from, to);
-            // Their numbers
+            // Their numbers and button enabled states
             notifyItemChanged(from, PAYLOAD_NUMBER);
             notifyItemChanged(to, PAYLOAD_NUMBER);
 

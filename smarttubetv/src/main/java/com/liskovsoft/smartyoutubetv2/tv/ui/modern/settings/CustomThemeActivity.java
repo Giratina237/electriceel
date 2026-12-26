@@ -376,7 +376,6 @@ public class CustomThemeActivity extends LeanbackActivity implements CustomTheme
         mEnterCodeBtn.setOnClickListener(v -> openCodeDialog());
         mCopyCodeBtn.setOnClickListener(v -> copyCurrentCode());
         mCodeBadge.setFocusable(true);
-        mCodeBadge.setFocusableInTouchMode(true);
         mCodeBadge.setOnClickListener(v -> copyCurrentCode());
         mCodeBadge.setOnFocusChangeListener((v, hasFocus) -> renderAll());
         mResetBtn.setOnClickListener(v -> {
@@ -410,7 +409,6 @@ public class CustomThemeActivity extends LeanbackActivity implements CustomTheme
             lp.setMarginEnd(gap);
             dot.setLayoutParams(lp);
             dot.setFocusable(true);
-            dot.setFocusableInTouchMode(true);
             dot.setTag(color);
             dot.setOnClickListener(v -> applyStopColor(color));
             dot.setOnFocusChangeListener((v, hasFocus) -> stylePresetDot(v, color, hasFocus));
@@ -457,7 +455,6 @@ public class CustomThemeActivity extends LeanbackActivity implements CustomTheme
                 lp.setMarginEnd(gap);
                 pill.setLayoutParams(lp);
                 pill.setFocusable(true);
-                pill.setFocusableInTouchMode(true);
                 pill.setGravity(Gravity.CENTER);
                 pill.setText(String.valueOf(i + 1));
                 pill.setTextSize(11);
@@ -792,7 +789,6 @@ public class CustomThemeActivity extends LeanbackActivity implements CustomTheme
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
             lp.setMarginEnd(gap);
             dot.setFocusable(true);
-            dot.setFocusableInTouchMode(true);
             dot.setTag(color);
             dot.setOnClickListener(v -> setAccent(color));
             dot.setOnFocusChangeListener((v, hasFocus) -> styleAccentDot(v, color, hasFocus));
@@ -819,7 +815,6 @@ public class CustomThemeActivity extends LeanbackActivity implements CustomTheme
         // What takes the focus: the sliders, the Hex button (clickable), not the labels
         if (view.isClickable() || view instanceof GradientSliderView) {
             view.setFocusable(usable);
-            view.setFocusableInTouchMode(usable);
         }
     }
 

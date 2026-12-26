@@ -162,7 +162,8 @@ public class MotherActivity extends FragmentActivity {
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_HOVER_MOVE || action == MotionEvent.ACTION_SCROLL) {
             mScreensaverManager.enable();
         }
 

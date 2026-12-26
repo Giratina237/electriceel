@@ -56,10 +56,25 @@ public class ModernPlaybackFragment extends PlaybackFragment {
     private final OnChildViewHolderSelectedListener mRowSelected = new OnChildViewHolderSelectedListener() {
         @Override
         public void onChildViewHolderSelected(RecyclerView parent, RecyclerView.ViewHolder child, int position, int subposition) {
+            mScrollControlsHidden = position > 0;
             showControlsRow(position);
         }
     };
+    private final RecyclerView.OnScrollListener mRowsScrollListener = new RecyclerView.OnScrollListener() {
+        @Override
+        public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+            if (dy == 0 || recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) {
+                return;
+            }
+            boolean hidden = !isControlsRowAtTop();
+            if (hidden != mScrollControlsHidden) {
+                mScrollControlsHidden = hidden;
+                showControlsRow(hidden ? 1 : 0);
+            }
+        }
+    };
     private VerticalGridView mRowsGrid;
+    private boolean mScrollControlsHidden;
     private ModernVideoPlayerGlue mGlue;
     private ModernShortsOverlay mShorts;
     private Video mVideo;
@@ -154,9 +169,18 @@ public class ModernPlaybackFragment extends PlaybackFragment {
     }
 
     @Override
+    protected boolean isShortsMode() {
+        return mIsShortsMode;
+    }
+
+    @Override
     public void showControlsOverlay(boolean runAnimation) {
         boolean wasVisible = isControlsOverlayVisible();
         super.showControlsOverlay(runAnimation);
+
+        if (!wasVisible && !mIsShortsMode) {
+            mScrollControlsHidden = mRowsGrid != null && mRowsGrid.getSelectedPosition() > 0;
+        }
 
         // Like the reference, the controls appear with the focus on play/pause (after the key that showed them has been
         // handled, see postFocusPlayPause). Up is the exception: it goes to the progress bar (see dispatchNavigationKey)
@@ -681,13 +705,28 @@ public class ModernPlaybackFragment extends PlaybackFragment {
         }
 
         if (view != mRowsGrid) {
+            if (mRowsGrid != null) {
+                mRowsGrid.removeOnScrollListener(mRowsScrollListener);
+            }
             mRowsGrid = (VerticalGridView) view;
             mRowsGrid.addOnChildViewHolderSelectedListener(mRowSelected);
+            mRowsGrid.addOnScrollListener(mRowsScrollListener);
         }
 
         // The base fragment may restore its own alignment (and the rows their alpha) when the overlay is shown again
         alignRows(mRowsGrid);
-        showControlsRow(mRowsGrid.getSelectedPosition());
+        showControlsRow(mScrollControlsHidden ? 1 : 0);
+    }
+
+    private boolean isControlsRowAtTop() {
+        if (mRowsGrid == null || mRowsGrid.getLayoutManager() == null) {
+            return true;
+        }
+        View first = mRowsGrid.getLayoutManager().findViewByPosition(0);
+        if (first == null) {
+            return false;
+        }
+        return first.getTop() >= -first.getHeight() / 3;
     }
 
     @Override

@@ -1,13 +1,16 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.browse.video;
 
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Toast;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.leanback.widget.OnItemViewSelectedListener;
 import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowPresenter;
 import androidx.leanback.widget.VerticalGridPresenter;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
@@ -28,6 +31,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.interfaces.VideoSection;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
 import com.liskovsoft.smartyoutubetv2.tv.ui.common.UriBackgroundManager;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.fragments.GridFragment;
+import com.liskovsoft.smartyoutubetv2.tv.util.RowContinuation;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.util.ArrayList;
@@ -46,6 +50,7 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
     private boolean mIsShortsCards;
     private int mSelectedItemIndex = -1;
     private Video mSelectedItem;
+    private Object mLastScrollEndItem;
     private float mVideoGridScale;
     private final Runnable mRestoreTask = this::restorePosition;
 
@@ -69,6 +74,31 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
 
         if (getMainFragmentAdapter().getFragmentHost() != null) {
             getMainFragmentAdapter().getFragmentHost().notifyDataReady(getMainFragmentAdapter());
+        }
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+
+        if (getBrowseGrid() != null) {
+            getBrowseGrid().addOnScrollListener(new RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                    if (dy > 0 && mGridAdapter != null) {
+                        int size = mGridAdapter.size();
+                        int lastVisible = RowContinuation.lastVisiblePosition(recyclerView);
+                        int threshold = mIsShortsCards ? ViewUtil.GRID_SCROLL_CONTINUE_NUM * 2 : ViewUtil.GRID_SCROLL_CONTINUE_NUM;
+                        if (size > 0 && lastVisible >= size - threshold) {
+                            Object last = mGridAdapter.get(size - 1);
+                            if (last != mLastScrollEndItem) {
+                                mLastScrollEndItem = last;
+                                mMainPresenter.onScrollEnd((Video) last);
+                            }
+                        }
+                    }
+                }
+            });
         }
     }
 
@@ -271,6 +301,7 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
 
     @Override
     public void clear() {
+        mLastScrollEndItem = null;
         if (mGridAdapter != null) {
             // Fix: Invalid item position -1(-1). Item count:84 androidx.leanback.widget.VerticalGridView
             freeze(true);

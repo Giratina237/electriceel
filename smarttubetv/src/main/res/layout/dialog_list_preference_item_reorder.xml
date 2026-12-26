@@ -47,6 +47,40 @@
     </LinearLayout>
 
     <ImageView
+        android:id="@+id/reorder_move_up"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="4dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:clickable="true"
+        android:contentDescription="@string/action_previous"
+        android:focusable="false"
+        android:padding="6dp"
+        android:rotation="-90"
+        android:src="@drawable/modern_ic_chevron_right"
+        android:duplicateParentState="?attr/modernPrefDuplicateState"
+        android:tint="?attr/modernPrefIconTint"
+        tools:ignore="UseAppTint" />
+
+    <ImageView
+        android:id="@+id/reorder_move_down"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="2dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:clickable="true"
+        android:contentDescription="@string/action_next"
+        android:focusable="false"
+        android:padding="6dp"
+        android:rotation="90"
+        android:src="@drawable/modern_ic_chevron_right"
+        android:duplicateParentState="?attr/modernPrefDuplicateState"
+        android:tint="?attr/modernPrefIconTint"
+        tools:ignore="UseAppTint" />
+
+    <ImageView
         android:id="@+id/reorder_handle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

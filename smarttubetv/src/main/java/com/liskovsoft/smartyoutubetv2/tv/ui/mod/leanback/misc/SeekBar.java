@@ -16,6 +16,7 @@
 
 package com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -29,6 +30,7 @@ import android.os.Bundle;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
 import androidx.core.content.ContextCompat;
@@ -68,6 +70,15 @@ public final class SeekBar extends View {
         public abstract boolean onAccessibilitySeekProgress(int progress);
     }
 
+    /**
+     * Listener for pointer / touch scrubbing on the seek bar.
+     */
+    public interface OnTouchSeekListener {
+        void onTouchSeekStart();
+        void onTouchSeekProgress(int progress);
+        void onTouchSeekStop(boolean cancelled);
+    }
+
     private static class SeekBarRectangle {
         public final RectF rect = new RectF();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -101,10 +112,13 @@ public final class SeekBar extends View {
     private int mHeatmapHeight;
 
     private AccessibilitySeekListener mAccessibilitySeekListener;
+    @Nullable
+    private OnTouchSeekListener mOnTouchSeekListener;
 
     public SeekBar(Context context, AttributeSet attrs) {
         super(context, attrs);
         setWillNotDraw(false);
+        mScaledTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mBackgroundPaint.setColor(Color.GRAY);
         mSecondProgressPaint.setColor(Color.LTGRAY);
         mProgressPaint.setColor(Color.RED);
@@ -187,10 +201,14 @@ public final class SeekBar extends View {
         calculateHeatmap();
     }
 
+    private boolean isActiveVisual() {
+        return isFocused() || isHovered() || mIsDragging;
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        final int radius = isFocused() ? mActiveRadius : mBarHeight / 2;
+        final int radius = isActiveVisual() ? mActiveRadius : mBarHeight / 2;
         // Down to the top of the bar: the bar (translucent in the modern player) doesn't show it through
         if (mHeatmap != null && mBackgroundRect.top > getHeight() / 2f - mHeatmapHeight) {
             canvas.save();
@@ -296,7 +314,8 @@ public final class SeekBar extends View {
     }
 
     private void calculate() {
-        final int barHeight = isFocused() ? mActiveBarHeight : mBarHeight;
+        final boolean active = isActiveVisual();
+        final int barHeight = active ? mActiveBarHeight : mBarHeight;
 
         final int width = getWidth();
         final int height = getHeight();
@@ -305,13 +324,13 @@ public final class SeekBar extends View {
         mBackgroundRect.set(mBarHeight / 2, verticalPadding,
                 width - mBarHeight / 2, height - verticalPadding);
 
-        final int radius = isFocused() ? mActiveRadius : mBarHeight / 2;
+        final int radius = active ? mActiveRadius : mBarHeight / 2;
         final int progressWidth = width - radius * 2;
-        final float progressPixels = mProgress / (float) mMax * progressWidth;
+        final float progressPixels = mMax > 0 ? mProgress / (float) mMax * progressWidth : 0f;
         mProgressRect.set(mBarHeight / 2, verticalPadding, mBarHeight / 2 + progressPixels,
                 height - verticalPadding);
 
-        final float secondProgressPixels = mSecondProgress / (float) mMax * progressWidth;
+        final float secondProgressPixels = mMax > 0 ? mSecondProgress / (float) mMax * progressWidth : 0f;
         mSecondProgressRect.set(mProgressRect.right, verticalPadding,
                 mBarHeight / 2 + secondProgressPixels, height - verticalPadding);
 
@@ -331,6 +350,10 @@ public final class SeekBar extends View {
 
     public void setAccessibilitySeekListener(AccessibilitySeekListener listener) {
         mAccessibilitySeekListener = listener;
+    }
+
+    public void setOnTouchSeekListener(@Nullable OnTouchSeekListener listener) {
+        mOnTouchSeekListener = listener;
     }
 
     @Override
@@ -403,7 +426,7 @@ public final class SeekBar extends View {
             return;
         }
 
-        final int barHeight = isFocused() ? mActiveBarHeight : mBarHeight;
+        final int barHeight = isActiveVisual() ? mActiveBarHeight : mBarHeight;
 
         final int width = getWidth();
         final int height = getHeight();
@@ -439,18 +462,35 @@ public final class SeekBar extends View {
         //invalidate();
     }
 
-    // Touch interceptor
+    // Touch & hover interceptor
 
-    private int mScaledTouchSlop;
-    private int mPaddingLeft;
-    private int mPaddingRight;
+    private final int mScaledTouchSlop;
     private int mTouchProgressOffset;
     private float mTouchDownX;
     private boolean mIsDragging;
 
     @Override
+    public boolean onHoverEvent(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_HOVER_ENTER:
+                setHovered(true);
+                calculate();
+                return true;
+            case MotionEvent.ACTION_HOVER_MOVE:
+                return true;
+            case MotionEvent.ACTION_HOVER_EXIT:
+                setHovered(false);
+                calculate();
+                return true;
+            default:
+                return super.onHoverEvent(event);
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
     public boolean onTouchEvent(MotionEvent event) {
-        switch (event.getAction()) {
+        switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 mTouchDownX = event.getX();
                 startDrag(event);
@@ -458,6 +498,7 @@ public final class SeekBar extends View {
 
             case MotionEvent.ACTION_MOVE:
                 if (mIsDragging) {
+                    attemptClaimDrag();
                     trackTouchEvent(event);
                 } else {
                     final float x = event.getX();
@@ -470,27 +511,24 @@ public final class SeekBar extends View {
             case MotionEvent.ACTION_UP:
                 if (mIsDragging) {
                     trackTouchEvent(event);
-                    onStopTrackingTouch();
+                    onStopTrackingTouch(false);
                     setPressed(false);
                 } else {
                     // Touch up when we never crossed the touch slop threshold should
                     // be interpreted as a tap-seek to that location.
                     onStartTrackingTouch();
                     trackTouchEvent(event);
-                    onStopTrackingTouch();
+                    onStopTrackingTouch(false);
                 }
-                // ProgressBar doesn't know to repaint the thumb drawable
-                // in its inactive state when the touch stops (because the
-                // value has not apparently changed)
-                invalidate();
+                calculate();
                 break;
 
             case MotionEvent.ACTION_CANCEL:
                 if (mIsDragging) {
-                    onStopTrackingTouch();
+                    onStopTrackingTouch(true);
                     setPressed(false);
                 }
-                invalidate(); // see above explanation
+                calculate();
                 break;
         }
         return true;
@@ -500,8 +538,8 @@ public final class SeekBar extends View {
         setPressed(true);
 
         onStartTrackingTouch();
-        trackTouchEvent(event);
         attemptClaimDrag();
+        trackTouchEvent(event);
     }
 
     private void setHotspot(float x, float y) {
@@ -514,30 +552,38 @@ public final class SeekBar extends View {
             bg.setHotspot(x, y);
         }
     }
-    
+
     private void trackTouchEvent(MotionEvent event) {
         final int x = Math.round(event.getX());
         final int y = Math.round(event.getY());
         final int width = getWidth();
-        final int availableWidth = width;
+        final int paddingLeft = getPaddingLeft();
+        final int paddingRight = getPaddingRight();
+        final int availableWidth = width - paddingLeft - paddingRight;
 
-        final float scale;
-        float progress = 0.0f;
-        if (x < mPaddingLeft) {
-            scale = 0.0f;
-        } else if (x > width - mPaddingRight) {
-            scale = 1.0f;
+        if (availableWidth <= 0) {
+            return;
+        }
+
+        final double scale;
+        double progress = 0.0;
+        if (x < paddingLeft) {
+            scale = 0.0;
+        } else if (x > width - paddingRight) {
+            scale = 1.0;
         } else {
-            scale = (x - mPaddingLeft) / (float) availableWidth;
+            scale = (x - paddingLeft) / (double) availableWidth;
             progress = mTouchProgressOffset;
         }
 
-        final int range = getMax() - getMin();
+        final long range = (long) getMax() - getMin();
         progress += scale * range + getMin();
 
         setHotspot(x, y);
-        setProgress(Math.round(progress));
-        if (mAccessibilitySeekListener != null) {
+        setProgress((int) Math.round(progress));
+        if (mOnTouchSeekListener != null) {
+            mOnTouchSeekListener.onTouchSeekProgress(mProgress);
+        } else if (mAccessibilitySeekListener != null) {
             mAccessibilitySeekListener.onAccessibilitySeekProgress(mProgress);
         }
     }
@@ -547,9 +593,9 @@ public final class SeekBar extends View {
      * ancestors from stealing events in the drag.
      */
     private void attemptClaimDrag() {
-        //if (mParent != null) {
-        //    mParent.requestDisallowInterceptTouchEvent(true);
-        //}
+        if (getParent() != null) {
+            getParent().requestDisallowInterceptTouchEvent(true);
+        }
     }
 
     /**
@@ -557,14 +603,20 @@ public final class SeekBar extends View {
      */
     void onStartTrackingTouch() {
         mIsDragging = true;
+        if (mOnTouchSeekListener != null) {
+            mOnTouchSeekListener.onTouchSeekStart();
+        }
     }
 
     /**
      * This is called when the user either releases his touch or the touch is
      * canceled.
      */
-    void onStopTrackingTouch() {
+    void onStopTrackingTouch(boolean cancelled) {
         mIsDragging = false;
+        if (mOnTouchSeekListener != null) {
+            mOnTouchSeekListener.onTouchSeekStop(cancelled);
+        }
     }
 
     public synchronized int getMin() {

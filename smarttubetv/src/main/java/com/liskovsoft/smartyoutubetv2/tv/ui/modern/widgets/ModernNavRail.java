@@ -54,6 +54,7 @@ import java.util.List;
  */
 public class ModernNavRail extends FrameLayout {
     private static final int SECTION_FOCUS_DELAY_MS = 300;
+    private static final int HOVER_COLLAPSE_DELAY_MS = 250;
     private static final int TYPE_ACCOUNT = 0;
     private static final int TYPE_SECTION = 2;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
@@ -75,6 +76,10 @@ public class ModernNavRail extends FrameLayout {
     private RailModel mModel;
     private int mSelectedId = -1;
     private boolean mIsExpanded;
+    private boolean mIsFocusExpanded;
+    private boolean mIsHoverExpanded;
+    private boolean mTouchInRail;
+    private View mHoveredItem;
     private String mAvatarUrl;
     // The avatar is shown (untinted), not the account icon in its place
     private boolean mIsAvatarShown;
@@ -82,6 +87,7 @@ public class ModernNavRail extends FrameLayout {
     private float mExpandFraction;
     private ValueAnimator mAnimator;
     private Runnable mPendingFocus;
+    private final Runnable mPendingHoverCollapse = this::onHoverCollapseTimeout;
     private final ViewTreeObserver.OnGlobalFocusChangeListener mFocusListener = (oldFocus, newFocus) -> onFocusMoved(newFocus);
     private final NetworkReturn.Listener mNetworkListener = this::onNetworkReturned;
 
@@ -350,17 +356,112 @@ public class ModernNavRail extends FrameLayout {
     }
 
     /**
+     * Collapses the rail (e.g. when the pointer clicks content outside the expanded rail).
+     */
+    public void collapse() {
+        mHandler.removeCallbacks(mPendingHoverCollapse);
+        mHandler.removeCallbacks(mPendingFocus);
+        mIsHoverExpanded = false;
+        mHoveredItem = null;
+
+        if (mIsFocusExpanded || hasFocus()) {
+            mIsFocusExpanded = false;
+            setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+            clearFocus();
+        }
+
+        updateExpanded();
+    }
+
+    private void collapseFromPointer() {
+        mHandler.removeCallbacks(mPendingHoverCollapse);
+        mIsHoverExpanded = false;
+        mHoveredItem = null;
+        updateExpanded();
+    }
+
+    private void onHoverCollapseTimeout() {
+        mIsHoverExpanded = false;
+        mHoveredItem = null;
+        updateExpanded();
+    }
+
+    private void updateExpanded() {
+        boolean expanded = mIsFocusExpanded || mIsHoverExpanded;
+
+        if (expanded != mIsExpanded) {
+            mIsExpanded = expanded;
+            if (!mIsFocusExpanded) {
+                setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+            }
+            animateExpand(expanded ? 1 : 0);
+        }
+
+        applyState();
+    }
+
+    /**
      * Collapsed, the rail keeps its expanded size (see {@link #applyExpand()}): past the icons it lies over the content,
      * transparent. A mouse (or a touch screen) there reaches the content, not the hidden labels and list of the rail.<br/>
      * Decided on the down event: the rest of a gesture goes where its down went.
      */
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && isOverContent(event)) {
+        int action = event.getActionMasked();
+
+        if (action == MotionEvent.ACTION_DOWN) {
+            mTouchInRail = !isOverContent(event);
+            if (!mTouchInRail) {
+                return false;
+            }
+        } else if (!mIsExpanded && !mTouchInRail && isOverContent(event)) {
             return false;
         }
 
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            mTouchInRail = false;
+        }
+
         return super.dispatchTouchEvent(event);
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent event) {
+        if (!mIsExpanded && !mTouchInRail && isOverContent(event)) {
+            return false;
+        }
+
+        return super.onInterceptTouchEvent(event);
+    }
+
+    /**
+     * Collapsed, pointer hover past the icon strip passes through to the content; hovering over the icon strip
+     * expands the rail, and leaving it collapses after a short debounce.
+     */
+    @Override
+    public boolean dispatchHoverEvent(MotionEvent event) {
+        if (!mIsExpanded && isOverContent(event)) {
+            return false;
+        }
+
+        int action = event.getActionMasked();
+
+        if (action == MotionEvent.ACTION_HOVER_ENTER || action == MotionEvent.ACTION_HOVER_MOVE) {
+            mHandler.removeCallbacks(mPendingHoverCollapse);
+            if (!mIsHoverExpanded) {
+                mIsHoverExpanded = true;
+                updateExpanded();
+            }
+        } else if (action == MotionEvent.ACTION_HOVER_EXIT) {
+            mHoveredItem = null;
+            applyState();
+            if (mIsHoverExpanded) {
+                mHandler.removeCallbacks(mPendingHoverCollapse);
+                mHandler.postDelayed(mPendingHoverCollapse, HOVER_COLLAPSE_DELAY_MS);
+            }
+        }
+
+        return super.dispatchHoverEvent(event);
     }
 
     /**
@@ -420,6 +521,7 @@ public class ModernNavRail extends FrameLayout {
             case TYPE_ACCOUNT:
                 ((ImageView) item.findViewById(R.id.modern_rail_icon)).setImageResource(R.drawable.modern_ic_account_circle);
                 item.setOnClickListener(v -> {
+                    collapseFromPointer();
                     // Now, not after the focus delay: the account picker takes the focus, which would cancel it
                     showTopSection();
                     mListener.onAccountClicked();
@@ -432,13 +534,32 @@ public class ModernNavRail extends FrameLayout {
             default:
                 BrowseSection section = mModel.get(mModel.indexOf(entry.id));
                 label.setText(ModernText.sentenceCase(section.getTitle()));
-                item.setOnClickListener(v -> mListener.onSectionClicked(entry.id));
+                item.setOnClickListener(v -> {
+                    collapseFromPointer();
+                    mListener.onSectionClicked(entry.id);
+                });
                 item.setOnLongClickListener(v -> {
                     mListener.onSectionLongPressed(entry.id);
                     return true;
                 });
                 break;
         }
+
+        item.setOnHoverListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_HOVER_ENTER || action == MotionEvent.ACTION_HOVER_MOVE) {
+                if (mHoveredItem != v) {
+                    mHoveredItem = v;
+                    applyState();
+                }
+            } else if (action == MotionEvent.ACTION_HOVER_EXIT) {
+                if (mHoveredItem == v) {
+                    mHoveredItem = null;
+                    applyState();
+                }
+            }
+            return false;
+        });
 
         item.setOnKeyListener((v, keyCode, event) -> {
             if (event.getAction() != KeyEvent.ACTION_DOWN) {
@@ -459,16 +580,11 @@ public class ModernNavRail extends FrameLayout {
     private void onFocusMoved(View newFocus) {
         boolean inside = newFocus != null && isDescendant(newFocus);
 
-        if (inside != mIsExpanded) {
-            mIsExpanded = inside;
-            if (!inside) {
-                setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
-            }
-            animateExpand(inside ? 1 : 0);
+        mIsFocusExpanded = inside;
+        if (inside) {
+            mHandler.removeCallbacks(mPendingHoverCollapse);
         }
-
-        // Visual state follows the focus immediately, content loading is debounced
-        applyState();
+        updateExpanded();
 
         if (!inside) {
             mHandler.removeCallbacks(mPendingFocus);
@@ -555,13 +671,15 @@ public class ModernNavRail extends FrameLayout {
     private void applyState() {
         View focusedView = findFocus();
         Entry focusedEntry = focusedView != null ? findEntry(focusedView) : null;
+        Entry hoveredEntry = mHoveredItem != null ? findEntry(mHoveredItem) : null;
+        Entry activeEntry = hoveredEntry != null ? hoveredEntry : focusedEntry;
 
         for (View item : mItems) {
             Entry entry = (Entry) item.getTag();
-            boolean focused = focusedEntry == entry;
-            boolean pill = focused && mIsExpanded;
-            // Expanded: the focused section shows the filled icon right away
-            boolean filled = entry.type == TYPE_SECTION && (mIsExpanded && focusedEntry != null ? focused : entry.id == mSelectedId);
+            boolean active = activeEntry == entry;
+            boolean pill = active && mIsExpanded;
+            // Expanded: the focused or hovered section shows the filled icon right away
+            boolean filled = entry.type == TYPE_SECTION && (mIsExpanded && activeEntry != null ? active : entry.id == mSelectedId);
 
             item.setBackgroundResource(pill ? R.drawable.modern_rail_pill : 0);
 

@@ -6,7 +6,9 @@ import android.text.Layout;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
@@ -17,8 +19,11 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.leanback.widget.SinglePresenterSelector;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.DataSource;
@@ -69,6 +74,8 @@ public class ModernChannelFragment extends Fragment implements ChannelView {
     private ModernVoiceSearch mVoice;
     private View mSubscribe;
     private TextView mSubscribeText;
+    private View mRestoreHeaderPill;
+    private boolean mHeaderHidden;
     private Video mFirstVideo;
     private CardHold mCardHold;
     private String mArtUrl;
@@ -124,6 +131,7 @@ public class ModernChannelFragment extends Fragment implements ChannelView {
         mRows.setContentLeft(getResources().getDimensionPixelSize(R.dimen.modern_channel_left));
         mRows.setEnlargeFocusedShelf(false);
         ((FrameLayout) root.findViewById(R.id.modern_channel_rows)).addView(mRows);
+        attachRestoreHeaderAffordance((FrameLayout) root);
 
         LinearLayout actions = root.findViewById(R.id.modern_channel_actions);
         mActions = actions;
@@ -551,15 +559,75 @@ public class ModernChannelFragment extends Fragment implements ChannelView {
             return;
         }
 
-        boolean inRows = isInside(focused, mRows);
-        float target = inRows ? getResources().getDimension(R.dimen.modern_channel_rows_focused_top)
+        setHeaderHidden(isInside(focused, mRows));
+    }
+
+    private void setHeaderHidden(boolean hidden) {
+        if (mPage == null) {
+            return;
+        }
+
+        mHeaderHidden = hidden;
+        float target = hidden ? getResources().getDimension(R.dimen.modern_channel_rows_focused_top)
                 - getResources().getDimension(R.dimen.modern_channel_rows_top) : 0;
 
         if (mPage.getTranslationY() != target) {
             mPage.animate().translationY(target).setDuration(ModernTheme.ANIM_SCROLL_MS).setInterpolator(ModernTheme.scrollInterpolator());
-            mHeader.animate().alpha(inRows ? 0f : 1f).setDuration(ModernTheme.ANIM_FAST_MS);
-            mArt.animate().alpha(inRows ? 0.4f : 1f).setDuration(ModernTheme.ANIM_SCROLL_MS);
+            mHeader.animate().alpha(hidden ? 0f : 1f).setDuration(ModernTheme.ANIM_FAST_MS);
+            mArt.animate().alpha(hidden ? 0.4f : 1f).setDuration(ModernTheme.ANIM_SCROLL_MS);
         }
+
+        if (mRestoreHeaderPill != null) {
+            mRestoreHeaderPill.setVisibility(hidden ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /**
+     * Pointer / AirRemote escape hatch: restores the faded channel header via downward drag at top or a compact pill button.
+     */
+    private void attachRestoreHeaderAffordance(FrameLayout root) {
+        ImageView pill = new ImageView(requireContext());
+        int size = getResources().getDimensionPixelSize(R.dimen.modern_player_button);
+        int padding = (size - getResources().getDimensionPixelSize(R.dimen.modern_player_button_icon)) / 2;
+        pill.setPadding(padding, padding, padding, padding);
+        pill.setImageResource(R.drawable.modern_ic_chevron_right);
+        pill.setRotation(-90f);
+        pill.setBackgroundResource(R.drawable.modern_player_button_bg);
+        pill.setFocusable(false);
+        pill.setClickable(true);
+        pill.setContentDescription(getString(R.string.action_previous));
+        pill.setVisibility(View.GONE);
+        ImageViewCompat.setImageTintList(pill, ContextCompat.getColorStateList(requireContext(), R.color.modern_pill_text));
+        pill.setOnClickListener(v -> setHeaderHidden(false));
+
+        FrameLayout.LayoutParams pillParams = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.END);
+        pillParams.topMargin = getResources().getDimensionPixelSize(R.dimen.modern_topbar_top);
+        pillParams.setMarginEnd(getResources().getDimensionPixelSize(R.dimen.modern_channel_left));
+        root.addView(pill, pillParams);
+        mRestoreHeaderPill = pill;
+
+        int slop = ViewConfiguration.get(requireContext()).getScaledTouchSlop();
+        mRows.getShelvesView().addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
+            private float mDownY;
+            private boolean mTracking;
+
+            @Override
+            public boolean onInterceptTouchEvent(@NonNull RecyclerView rv, @NonNull MotionEvent e) {
+                int action = e.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    mDownY = e.getY();
+                    mTracking = mHeaderHidden && mRows.isScrolledToTop();
+                } else if (action == MotionEvent.ACTION_MOVE && mTracking) {
+                    if (e.getY() - mDownY > slop * 2 && mRows.isScrolledToTop()) {
+                        mTracking = false;
+                        setHeaderHidden(false);
+                    }
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    mTracking = false;
+                }
+                return false;
+            }
+        });
     }
 
     private static boolean isInside(View view, View parent) {

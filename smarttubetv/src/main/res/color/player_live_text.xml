@@ -2,5 +2,6 @@
 <!-- The total time label: dark on the pill of the focused live indicator (#135), else the time color of the controls -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:color="@color/player_live_focus_text" android:state_focused="true" />
+    <item android:color="@color/player_live_focus_text" android:state_hovered="true" />
     <item android:color="@color/lb_playback_controls_time_text_color" />
 </selector>

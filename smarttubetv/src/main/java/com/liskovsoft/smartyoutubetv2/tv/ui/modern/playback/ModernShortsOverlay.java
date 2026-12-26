@@ -1,5 +1,6 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.modern.playback;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
@@ -7,9 +8,12 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -53,6 +57,10 @@ public class ModernShortsOverlay extends FrameLayout {
     private float mProgress;
     // A load started for an earlier video doesn't replace the avatar of the next one
     private int mChannelIconRequest;
+    private float mVideoTouchDownX;
+    private float mVideoTouchDownY;
+    private boolean mVideoTouchActive;
+    private boolean mVideoSwipeHandled;
 
     public interface Listener {
         void onShortsAction(int actionId);
@@ -104,6 +112,115 @@ public class ModernShortsOverlay extends FrameLayout {
         addAction(R.id.action_chat, R.string.open_comments);
         View more = addButton(R.drawable.modern_ic_more_vert, R.string.context_menu);
         more.setOnClickListener(v -> mListener.onShortsMore());
+
+        addPointerNavButtons();
+    }
+
+    /**
+     * Clickable Previous / Next Short buttons for pointer / AirRemote users (non-focusable so D-pad navigation is unchanged).
+     */
+    private void addPointerNavButtons() {
+        LinearLayout navColumn = new LinearLayout(getContext());
+        navColumn.setOrientation(LinearLayout.VERTICAL);
+        navColumn.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        int size = getResources().getDimensionPixelSize(R.dimen.modern_player_button);
+        int gap = getResources().getDimensionPixelSize(R.dimen.modern_player_group_gap) * 2;
+        int marginEnd = getResources().getDimensionPixelSize(R.dimen.modern_player_margin);
+
+        ImageView prevBtn = createNavButton(-90f, R.string.action_previous);
+        prevBtn.setOnClickListener(v -> {
+            if (mListener != null) {
+                mListener.onShortsPrevious();
+            }
+        });
+        LinearLayout.LayoutParams prevParams = new LinearLayout.LayoutParams(size, size);
+        prevParams.bottomMargin = gap;
+        navColumn.addView(prevBtn, prevParams);
+
+        ImageView nextBtn = createNavButton(90f, R.string.action_next);
+        nextBtn.setOnClickListener(v -> {
+            if (mListener != null) {
+                mListener.onShortsNext();
+            }
+        });
+        navColumn.addView(nextBtn, new LinearLayout.LayoutParams(size, size));
+
+        LayoutParams columnParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.END);
+        columnParams.setMarginEnd(marginEnd);
+        addView(navColumn, columnParams);
+    }
+
+    private ImageView createNavButton(float rotation, int contentDescResId) {
+        ImageView button = new ImageView(getContext());
+        int size = getResources().getDimensionPixelSize(R.dimen.modern_player_button);
+        int padding = (size - getResources().getDimensionPixelSize(R.dimen.modern_player_button_icon)) / 2;
+        button.setPadding(padding, padding, padding, padding);
+        button.setImageResource(R.drawable.modern_ic_chevron_right);
+        button.setRotation(rotation);
+        button.setBackgroundResource(R.drawable.modern_player_button_bg_grouped);
+        button.setFocusable(false);
+        button.setClickable(true);
+        button.setContentDescription(getContext().getString(contentDescResId));
+        ImageViewCompat.setImageTintList(button, ContextCompat.getColorStateList(getContext(), R.color.modern_pill_text));
+        return button;
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        switch (action) {
+            case MotionEvent.ACTION_DOWN:
+                if (!mVideoRect.isEmpty() && mVideoRect.contains(event.getX(), event.getY())) {
+                    mVideoTouchDownX = event.getX();
+                    mVideoTouchDownY = event.getY();
+                    mVideoTouchActive = true;
+                    mVideoSwipeHandled = false;
+                    return true;
+                }
+                return false;
+
+            case MotionEvent.ACTION_MOVE:
+                if (!mVideoTouchActive) {
+                    return false;
+                }
+                if (!mVideoSwipeHandled) {
+                    float dx = event.getX() - mVideoTouchDownX;
+                    float dy = event.getY() - mVideoTouchDownY;
+                    float threshold = Math.max(ViewConfiguration.get(getContext()).getScaledTouchSlop() * 4, mVideoRect.height() * 0.08f);
+                    if (Math.abs(dy) > threshold && Math.abs(dy) > Math.abs(dx)) {
+                        mVideoSwipeHandled = true;
+                        if (mListener != null) {
+                            if (dy < 0) {
+                                mListener.onShortsNext();
+                            } else {
+                                mListener.onShortsPrevious();
+                            }
+                        }
+                    }
+                }
+                return true;
+
+            case MotionEvent.ACTION_UP:
+                if (!mVideoTouchActive) {
+                    return false;
+                }
+                boolean wasSwipe = mVideoSwipeHandled;
+                mVideoTouchActive = false;
+                mVideoSwipeHandled = false;
+                if (!wasSwipe && mVideoRect.contains(event.getX(), event.getY()) && mListener != null) {
+                    mListener.onShortsTogglePlayback();
+                    post(this::updatePlaybackState);
+                }
+                return true;
+
+            case MotionEvent.ACTION_CANCEL:
+                mVideoTouchActive = false;
+                mVideoSwipeHandled = false;
+                return true;
+        }
+        return super.onTouchEvent(event);
     }
 
     public void setListener(Listener listener) {
@@ -409,7 +526,6 @@ public class ModernShortsOverlay extends FrameLayout {
         button.setImageResource(iconResId);
         button.setBackgroundResource(R.drawable.modern_player_button_bg_grouped);
         button.setFocusable(true);
-        button.setFocusableInTouchMode(true);
         button.setContentDescription(getContext().getString(labelResId));
         ColorStateList tint = ContextCompat.getColorStateList(getContext(), R.color.modern_pill_text);
         ImageViewCompat.setImageTintList(button, tint);

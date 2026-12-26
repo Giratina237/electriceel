@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.modern.settings;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -188,6 +189,13 @@ public class ModernSettingsCardsFragment extends Fragment implements SettingsCar
                 mSelectedPosition = mList.indexOfChild(v);
                 showPreview(item);
             }
+        });
+        row.setOnHoverListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER) {
+                mSelectedPosition = mList.indexOfChild(v);
+                showPreview(item);
+            }
+            return false;
         });
         return row;
     }

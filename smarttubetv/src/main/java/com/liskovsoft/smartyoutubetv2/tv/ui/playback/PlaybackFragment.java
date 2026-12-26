@@ -14,6 +14,7 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewStub;
 
@@ -26,6 +27,7 @@ import androidx.leanback.app.RowsSupportFragment;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.ClassPresenterSelector;
 import androidx.leanback.widget.HeaderItem;
+import androidx.leanback.widget.HorizontalGridView;
 import androidx.leanback.widget.ListRow;
 import androidx.leanback.widget.ListRowPresenter;
 import androidx.leanback.widget.ObjectAdapter;
@@ -34,6 +36,8 @@ import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowPresenter;
 import androidx.leanback.widget.RowPresenter.ViewHolder;
+import androidx.leanback.widget.VerticalGridView;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.github.vkay94.dtpv.DoubleTapPlayerAdapter;
 import com.github.vkay94.dtpv.DoubleTapPlayerView;
@@ -371,12 +375,67 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
         //ExoPlayerInitializer.enableAudioFocus(mPlayer, false); // Disable focus in PIP
     }
 
+    private boolean mTouchOnOverlayCard;
+    private boolean mTouchOnControlsBackground;
+    private float mTouchDownX;
+    private float mTouchDownY;
+
+    protected boolean isShortsMode() {
+        return false;
+    }
+
     public void onDispatchKeyEvent(KeyEvent event) {
         // NOP
     }
 
     public void onDispatchTouchEvent(MotionEvent event) {
-        if (mDoubleTapPlayerAdapter != null && !isOverlayShown()) {
+        if (isShortsMode()) {
+            return;
+        }
+
+        int action = event.getActionMasked();
+
+        // Let clicks on visible EndScreen cards or InfoCard teasers reach the card directly without popping up player controls
+        if (action == MotionEvent.ACTION_DOWN) {
+            mTouchOnOverlayCard = !isOverlayShown() && isTouchOnOverlayCard(event);
+        }
+        if (mTouchOnOverlayCard) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                mTouchOnOverlayCard = false;
+            }
+            return;
+        }
+
+        if (isOverlayShown()) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                mTouchDownX = event.getRawX();
+                mTouchDownY = event.getRawY();
+                mTouchOnControlsBackground = !isTouchOnInteractiveOverlay(event);
+                if (!mTouchOnControlsBackground) {
+                    applyTickle(event);
+                }
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                if (mTouchOnControlsBackground && getContext() != null) {
+                    int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                    if (Math.hypot(event.getRawX() - mTouchDownX, event.getRawY() - mTouchDownY) > slop) {
+                        mTouchOnControlsBackground = false;
+                    }
+                }
+            } else if (action == MotionEvent.ACTION_UP) {
+                if (mTouchOnControlsBackground) {
+                    mTouchOnControlsBackground = false;
+                    hideControlsOverlay(true);
+                    return;
+                }
+            } else if (action == MotionEvent.ACTION_CANCEL) {
+                mTouchOnControlsBackground = false;
+            }
+            return;
+        }
+
+        mTouchOnControlsBackground = false;
+
+        if (mDoubleTapPlayerAdapter != null) {
             boolean handled = mDoubleTapPlayerAdapter.onTouchEvent(event);
 
             if (handled)
@@ -387,7 +446,74 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     }
 
     public void onDispatchGenericMotionEvent(MotionEvent event) {
+        if (isShortsMode()) {
+            return;
+        }
+
+        int action = event.getActionMasked();
+        // Ignore AirRemote cursor auto-hide exit events so they never wake or keep the overlay alive
+        if (action == MotionEvent.ACTION_HOVER_EXIT) {
+            return;
+        }
+        // Only keep an already-shown overlay alive while hovering; don't pop up the overlay on cursor movement
+        if (action == MotionEvent.ACTION_HOVER_ENTER || action == MotionEvent.ACTION_HOVER_MOVE) {
+            if (isOverlayShown()) {
+                mPlaybackPresenter.onKeyDown(-1);
+            }
+            return;
+        }
+
         applyTickle(event);
+    }
+
+    private boolean isTouchOnOverlayCard(MotionEvent event) {
+        float rawX = event.getRawX();
+        float rawY = event.getRawY();
+        return (mEndScreen != null && mEndScreen.hitTestCard(rawX, rawY))
+                || (mInfoCard != null && mInfoCard.hitTestCard(rawX, rawY));
+    }
+
+    private boolean isTouchOnInteractiveOverlay(MotionEvent event) {
+        if (isSuggestionsShown() || isTouchOnOverlayCard(event)) {
+            return true;
+        }
+
+        View root = getView();
+        if (root == null) {
+            return false;
+        }
+
+        float rawX = event.getRawX();
+        float rawY = event.getRawY();
+        for (int id : new int[] {R.id.transport_row, R.id.controls_card, R.id.thumbs_row_wrapper}) {
+            if (isPointInView(root.findViewById(id), rawX, rawY)) {
+                return true;
+            }
+        }
+
+        View list = root.findViewById(R.id.container_list);
+        if (list instanceof VerticalGridView) {
+            VerticalGridView grid = (VerticalGridView) list;
+            for (int i = 0; i < grid.getChildCount(); i++) {
+                View child = grid.getChildAt(i);
+                int pos = grid.getChildAdapterPosition(child);
+                if (pos >= SUGGESTIONS_START_INDEX && isPointInView(child, rawX, rawY)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isPointInView(@Nullable View view, float rawX, float rawY) {
+        if (view == null || view.getVisibility() != View.VISIBLE || view.getWidth() <= 0 || view.getHeight() <= 0) {
+            return false;
+        }
+        int[] loc = new int[2];
+        view.getLocationOnScreen(loc);
+        return rawX >= loc[0] && rawX < loc[0] + view.getWidth()
+                && rawY >= loc[1] && rawY < loc[1] + view.getHeight();
     }
 
     private void applyTickle(MotionEvent event) {
@@ -1200,6 +1326,33 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
             @Override
             protected RowPresenter.ViewHolder createRowViewHolder(ViewGroup parent) {
                 RowPresenter.ViewHolder holder = super.createRowViewHolder(parent);
+                if (holder instanceof ListRowPresenter.ViewHolder) {
+                    HorizontalGridView grid = ((ListRowPresenter.ViewHolder) holder).getGridView();
+                    grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                        @Override
+                        public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                            if (dx == 0) {
+                                return;
+                            }
+                            Row row = holder.getRow();
+                            if (!(row instanceof ListRow)) {
+                                return;
+                            }
+                            ObjectAdapter adapter = ((ListRow) row).getAdapter();
+                            if (!(adapter instanceof VideoGroupObjectAdapter)) {
+                                return;
+                            }
+                            VideoGroupObjectAdapter videoAdapter = (VideoGroupObjectAdapter) adapter;
+                            int lastVisible = RowContinuation.lastVisiblePosition(recyclerView);
+                            int continuation = mRowContinuation.onScrolledTo(videoAdapter, lastVisible);
+                            if (continuation == RowContinuation.END && videoAdapter.size() > 0) {
+                                mPlaybackPresenter.onScrollEnd((Video) videoAdapter.get(videoAdapter.size() - 1));
+                            } else if (continuation == RowContinuation.NEAR_END && videoAdapter.size() > 0) {
+                                mPlaybackPresenter.onScrollNearEnd((Video) videoAdapter.get(videoAdapter.size() - 1));
+                            }
+                        }
+                    });
+                }
                 onRowViewHolderCreated(holder);
                 return holder;
             }

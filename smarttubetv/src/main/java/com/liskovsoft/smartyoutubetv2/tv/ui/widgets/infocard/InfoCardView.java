@@ -146,6 +146,21 @@ public class InfoCardView extends FrameLayout {
     }
 
     /**
+     * Returns true when the screen coordinates land on the visible info-card teaser.
+     */
+    public boolean hitTestCard(float rawX, float rawY) {
+        if (!hasCard() || mCard == null || mCard.getVisibility() != VISIBLE
+                || mCard.getWidth() <= 0 || mCard.getHeight() <= 0) {
+            return false;
+        }
+
+        int[] loc = new int[2];
+        mCard.getLocationOnScreen(loc);
+        return rawX >= loc[0] && rawX < loc[0] + mCard.getWidth()
+                && rawY >= loc[1] && rawY < loc[1] + mCard.getHeight();
+    }
+
+    /**
      * The teaser has the focus (see {@link #enter()})
      */
     public boolean isActive() {
@@ -424,6 +439,7 @@ public class InfoCardView extends FrameLayout {
 
         StateListDrawable result = new StateListDrawable();
         result.addState(new int[] {android.R.attr.state_focused}, ring);
+        result.addState(new int[] {android.R.attr.state_hovered}, ring);
         result.addState(new int[] {}, new ColorDrawable(Color.TRANSPARENT));
         return result;
     }

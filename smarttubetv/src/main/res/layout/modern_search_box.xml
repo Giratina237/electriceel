@@ -12,7 +12,6 @@
         android:contentDescription="@string/settings_search"
         android:duplicateParentState="false"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:padding="9dp"
         android:src="@drawable/modern_ic_mic"
         app:tint="@color/modern_top_bar_content" />
@@ -24,7 +23,6 @@
         android:layout_marginStart="@dimen/modern_search_box_gap"
         android:background="@drawable/modern_search_pill"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:gravity="center_vertical|start"
         android:includeFontPadding="false"
         android:paddingStart="16dp"

@@ -5,12 +5,16 @@ import android.content.res.Resources;
 import android.graphics.Typeface;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.leanback.widget.PresenterSelector;
 
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
@@ -37,6 +41,9 @@ abstract class ModernSideListView extends FrameLayout implements ModernSection, 
     private final FrameLayout mColumn;
     private final View mDivider;
     private final ProgressBar mSpinner;
+    private final TextView mTitleView;
+    private final LinearLayout mExpandButton;
+    private final View mEdgeHotspot;
     private final int mGridShift;
     private final int mColumnShift;
     private final int mGridLeft;
@@ -70,6 +77,39 @@ abstract class ModernSideListView extends FrameLayout implements ModernSection, 
         titleParams.setMarginStart(res.getDimensionPixelSize(R.dimen.modern_subs_title_left));
         titleParams.topMargin = offsetTop + res.getDimensionPixelSize(R.dimen.modern_subs_title_top);
         addView(titleView, titleParams);
+        mTitleView = titleView;
+
+        // Clickable pill shown in place of the static title while the channel column is collapsed (AirRemote / pointer access)
+        mExpandButton = new LinearLayout(context);
+        mExpandButton.setOrientation(LinearLayout.HORIZONTAL);
+        mExpandButton.setGravity(Gravity.CENTER_VERTICAL);
+        mExpandButton.setBackgroundResource(R.drawable.modern_player_pill_bg);
+        int pillPadH = res.getDimensionPixelSize(R.dimen.modern_badge_padding_h) * 4;
+        int pillPadV = res.getDimensionPixelSize(R.dimen.modern_badge_padding_h) * 2;
+        mExpandButton.setPadding(pillPadH, pillPadV, pillPadH, pillPadV);
+        mExpandButton.setFocusable(false);
+        mExpandButton.setClickable(true);
+        mExpandButton.setVisibility(View.GONE);
+        ImageView expandIcon = new ImageView(context);
+        int iconSize = res.getDimensionPixelSize(R.dimen.modern_rail_icon_size);
+        expandIcon.setImageResource(R.drawable.modern_ic_chevron_right);
+        ImageViewCompat.setImageTintList(expandIcon, ContextCompat.getColorStateList(context, R.color.modern_pill_text));
+        mExpandButton.addView(expandIcon, new LinearLayout.LayoutParams(iconSize, iconSize));
+        TextView expandLabel = new TextView(context);
+        expandLabel.setText(ModernText.sentenceCase(title));
+        expandLabel.setTextColor(ContextCompat.getColorStateList(context, R.color.modern_pill_text));
+        expandLabel.setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(R.dimen.modern_rail_label_size));
+        expandLabel.setTypeface(expandLabel.getTypeface(), Typeface.BOLD);
+        expandLabel.setDuplicateParentStateEnabled(true);
+        expandIcon.setDuplicateParentStateEnabled(true);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        labelParams.setMarginStart(res.getDimensionPixelSize(R.dimen.modern_channel_pill_icon_gap));
+        mExpandButton.addView(expandLabel, labelParams);
+        mExpandButton.setOnClickListener(v -> setCollapsed(false));
+        LayoutParams expandParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        expandParams.setMarginStart(res.getDimensionPixelSize(R.dimen.modern_subs_title_left));
+        expandParams.topMargin = offsetTop + res.getDimensionPixelSize(R.dimen.modern_subs_title_top);
+        addView(mExpandButton, expandParams);
 
         mColumn = new FrameLayout(context);
         mColumn.setAlpha(0f);
@@ -109,6 +149,25 @@ abstract class ModernSideListView extends FrameLayout implements ModernSection, 
         LayoutParams spinnerParams = new LayoutParams(spinnerSize, spinnerSize, Gravity.CENTER_VERTICAL | Gravity.START);
         spinnerParams.setMarginStart(getSpinnerStart());
         addView(mSpinner, spinnerParams);
+
+        // Subtle start-edge hotspot (active only when column is collapsed) so hovering or clicking the edge re-opens channels
+        mEdgeHotspot = new View(context);
+        mEdgeHotspot.setFocusable(false);
+        mEdgeHotspot.setClickable(true);
+        mEdgeHotspot.setVisibility(View.GONE);
+        mEdgeHotspot.setOnClickListener(v -> setCollapsed(false));
+        mEdgeHotspot.setOnHoverListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER) {
+                setCollapsed(false);
+                return true;
+            }
+            return false;
+        });
+        int hotspotWidth = Math.round(20 * res.getDisplayMetrics().density);
+        LayoutParams hotspotParams = new LayoutParams(hotspotWidth, LayoutParams.MATCH_PARENT, Gravity.START);
+        hotspotParams.setMarginStart(res.getDimensionPixelSize(R.dimen.modern_subs_column_left));
+        hotspotParams.topMargin = gridTop;
+        addView(mEdgeHotspot, hotspotParams);
     }
 
     /**
@@ -233,6 +292,14 @@ abstract class ModernSideListView extends FrameLayout implements ModernSection, 
         animateTo(mDivider, columnShift, columnAlpha);
         animateTo(mGrid, gridShift, 1f);
         animateTo(mSpinner, gridShift, 1f);
+        updateExpandAffordance();
+    }
+
+    private void updateExpandAffordance() {
+        boolean showExpand = mCollapsed && mColumnReady;
+        mExpandButton.setVisibility(showExpand ? View.VISIBLE : View.GONE);
+        mTitleView.setVisibility(showExpand ? View.INVISIBLE : View.VISIBLE);
+        mEdgeHotspot.setVisibility(showExpand ? View.VISIBLE : View.GONE);
     }
 
     private static void animateTo(View view, float translationX, float alpha) {
@@ -256,6 +323,7 @@ abstract class ModernSideListView extends FrameLayout implements ModernSection, 
         }
 
         mColumnReady = true;
+        updateExpandAffordance();
 
         if (!mCollapsed) {
             mColumn.animate().alpha(1f).setDuration(ModernTheme.ANIM_FAST_MS).setInterpolator(ModernTheme.fadeInterpolator());

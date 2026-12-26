@@ -16,6 +16,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
@@ -305,6 +306,10 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
          * Of the item of a reorder list picked up: moves it a row up (-1) or down (1). Null for the others.
          */
         IntConsumer onMove;
+        /**
+         * Inline pointer reorder action (always available on reorderable rows, even before picking up with OK).
+         */
+        IntConsumer onReorderStep;
         /**
          * A button's work running (see OptionItem#getBusyState, e.g. Check for updates), or a radio choice tentative while it runs
          * (e.g. "Subtitles disabled" while subtitles are looked for): a spinner in the place of its icon, or of its check
@@ -1291,7 +1296,7 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
                     };
                     break;
                 case OptionCategory.TYPE_REORDER_LIST:
-                    // Picked up with OK, moved with Up and Down, put down with OK
+                    // Picked up with OK, moved with Up and Down, put down with OK (plus inline Up/Down buttons for pointer)
                     boolean isPicked = item == mReorderPicked;
                     row.indicator = isPicked ? R.drawable.dialog_list_preference_item_reorder_move
                             : R.drawable.dialog_list_preference_item_reorder_handle;
@@ -1300,6 +1305,7 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
                         onOptionsChanged(onChanged);
                     };
                     row.onMove = isPicked ? step -> moveReordered(category, item, step, onChanged) : null;
+                    row.onReorderStep = step -> moveReordered(category, item, step, onChanged);
                     break;
                 default: // strings, buttons
                     row.onClick = () -> {
@@ -1668,7 +1674,7 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
                 ((RowHolder) holder).applyTone(light);
             } else if (holder instanceof SwatchHolder) {
                 SwatchHolder swatch = (SwatchHolder) holder;
-                swatch.updateRing(swatch.itemView.hasFocus(), swatch.mChecked);
+                swatch.updateRing(swatch.itemView.hasFocus() || swatch.itemView.isHovered(), swatch.mChecked);
             }
         }
     }
@@ -1831,6 +1837,9 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
         private final CompoundButton mCheckBox;
         private final View mSeparator;
         private final View mMark;
+        private final View mReorderActions;
+        private final ImageView mMoveUp;
+        private final ImageView mMoveDown;
         private final int mMinHeight;
         private final Typeface mTitleTypeface;
         /**
@@ -1850,15 +1859,37 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
             mCheckBox = view.findViewById(R.id.modern_dialog_page_row_checkbox);
             mSeparator = view.findViewById(R.id.modern_dialog_page_row_separator);
             mMark = view.findViewById(R.id.modern_dialog_page_row_mark);
+            mReorderActions = view.findViewById(R.id.modern_dialog_page_row_reorder_actions);
+            mMoveUp = view.findViewById(R.id.modern_dialog_page_row_move_up);
+            mMoveDown = view.findViewById(R.id.modern_dialog_page_row_move_down);
             mMinHeight = view.getMinimumHeight();
 
+            ColorStateList pillText = ContextCompat.getColorStateList(view.getContext(), R.color.modern_pill_text);
             if (mIndicator != null) {
-                ImageViewCompat.setImageTintList(mIndicator, ContextCompat.getColorStateList(view.getContext(), R.color.modern_pill_text));
+                ImageViewCompat.setImageTintList(mIndicator, pillText);
+            }
+            if (mMoveUp != null) {
+                ImageViewCompat.setImageTintList(mMoveUp, pillText);
+                mMoveUp.setOnClickListener(v -> {
+                    Row row = adapter.getRow(getAdapterPosition());
+                    if (row != null && row.onReorderStep != null) {
+                        row.onReorderStep.accept(-1);
+                    }
+                });
+            }
+            if (mMoveDown != null) {
+                ImageViewCompat.setImageTintList(mMoveDown, pillText);
+                mMoveDown.setOnClickListener(v -> {
+                    Row row = adapter.getRow(getAdapterPosition());
+                    if (row != null && row.onReorderStep != null) {
+                        row.onReorderStep.accept(1);
+                    }
+                });
             }
 
             // As the icon: dark on the white pill of the focused row
             if (mBusy != null) {
-                mBusy.setIndeterminateTintList(ContextCompat.getColorStateList(view.getContext(), R.color.modern_pill_text));
+                mBusy.setIndeterminateTintList(pillText);
             }
 
             // A card: its title and value beside, as a settings screen's focused card's
@@ -1867,6 +1898,12 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
                     if (hasFocus) {
                         showMenuPreview(adapter.getRow(getAdapterPosition()));
                     }
+                });
+                view.setOnHoverListener((v, event) -> {
+                    if (event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER) {
+                        showMenuPreview(adapter.getRow(getAdapterPosition()));
+                    }
+                    return false;
                 });
             }
 
@@ -1916,7 +1953,6 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
             if (mIsCard) {
                 // Its title only, as a card's: its value is beside it (see showMenuPreview)
                 itemView.setFocusable(!row.note);
-                itemView.setFocusableInTouchMode(!row.note);
                 itemView.setAlpha(row.disabled ? DISABLED_ALPHA : 1f);
                 mTitle.setText(row.title);
                 return;
@@ -1925,12 +1961,14 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
             ((ModernOptionRow) itemView).setCheckedState(row.role, Boolean.TRUE.equals(row.checked));
             // A note's in italics, as in the classic skin (see dialog_list_preference_item_note), and the D-pad goes past it
             itemView.setFocusable(!row.note);
-            itemView.setFocusableInTouchMode(!row.note);
             mTitle.setTypeface(mTitleTypeface, row.label ? Typeface.BOLD : row.note ? Typeface.ITALIC : Typeface.NORMAL);
             mTitle.setText(row.title);
             mTitle.setVisibility(row.separator ? View.GONE : View.VISIBLE);
             mSeparator.setVisibility(row.separator ? View.VISIBLE : View.GONE);
             mMark.setVisibility(row.separator ? View.GONE : View.VISIBLE);
+            if (mReorderActions != null) {
+                mReorderActions.setVisibility(row.onReorderStep != null ? View.VISIBLE : View.GONE);
+            }
             itemView.setMinimumHeight(row.separator ? 0 : mMinHeight);
             itemView.setAlpha(row.disabled ? DISABLED_ALPHA : 1f);
             mSummary.setText(row.summary);
@@ -1972,6 +2010,16 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
                 ImageViewCompat.setImageTintList(mIndicator, pillText);
             }
 
+            if (mMoveUp != null) {
+                mMoveUp.setBackground(ContextCompat.getDrawable(tone, R.drawable.modern_player_button_bg_grouped));
+                ImageViewCompat.setImageTintList(mMoveUp, pillText);
+            }
+
+            if (mMoveDown != null) {
+                mMoveDown.setBackground(ContextCompat.getDrawable(tone, R.drawable.modern_player_button_bg_grouped));
+                ImageViewCompat.setImageTintList(mMoveDown, pillText);
+            }
+
             if (mBusy != null) {
                 mBusy.setIndeterminateTintList(pillText);
             }
@@ -2002,7 +2050,6 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
             // (leanback's) takes only its own, made from these (generateLayoutParams).
             view.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             view.setFocusable(true);
-            view.setFocusableInTouchMode(true);
 
             mRing = new View(view.getContext());
             view.addView(mRing, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -2031,14 +2078,33 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
             });
 
             view.setOnFocusChangeListener((v, hasFocus) -> {
-                float scale = hasFocus ? 1.08f : 1f;
+                boolean active = hasFocus || v.isHovered();
+                float scale = active ? 1.08f : 1f;
                 v.animate().scaleX(scale).scaleY(scale).setDuration(120).start();
-                updateRing(hasFocus, mChecked);
+                updateRing(active, mChecked);
 
                 Row row = adapter.getRow(getAdapterPosition());
                 if (hasFocus && row != null) {
                     previewSwatch(row);
                 }
+            });
+
+            view.setOnHoverListener((v, event) -> {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_HOVER_ENTER) {
+                    v.animate().scaleX(1.08f).scaleY(1.08f).setDuration(120).start();
+                    updateRing(true, mChecked);
+                    Row row = adapter.getRow(getAdapterPosition());
+                    if (row != null) {
+                        previewSwatch(row);
+                    }
+                } else if (action == MotionEvent.ACTION_HOVER_EXIT) {
+                    boolean active = v.hasFocus();
+                    float scale = active ? 1.08f : 1f;
+                    v.animate().scaleX(scale).scaleY(scale).setDuration(120).start();
+                    updateRing(active, mChecked);
+                }
+                return false;
             });
 
             view.setOnKeyListener((v, keyCode, event) -> {
@@ -2076,7 +2142,7 @@ public class ModernDialogPageView extends FrameLayout implements AppDialogView {
 
             itemView.setContentDescription(row.title);
             mCheck.setVisibility(mChecked ? View.VISIBLE : View.GONE);
-            updateRing(itemView.hasFocus(), mChecked);
+            updateRing(itemView.hasFocus() || itemView.isHovered(), mChecked);
         }
 
         /**

@@ -6,6 +6,8 @@ import android.os.Build.VERSION;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
 
 import androidx.fragment.app.Fragment;
 
@@ -87,6 +89,29 @@ public class AppDialogActivity extends MotherActivity {
         }
 
         return super.dispatchKeyEvent(newEvent);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        // In side-panel mode, clicking outside the panel dismisses it (AirRemote / pointer friendly)
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && (mFragment == null || !mFragment.isPage())) {
+            View container = findViewById(R.id.settings_preference_fragment_container);
+            if (container != null && container.getVisibility() == View.VISIBLE
+                    && container.getWidth() > 0 && container.getHeight() > 0) {
+                int[] loc = new int[2];
+                container.getLocationOnScreen(loc);
+                float rawX = event.getRawX();
+                float rawY = event.getRawY();
+                boolean inside = rawX >= loc[0] && rawX < loc[0] + container.getWidth()
+                        && rawY >= loc[1] && rawY < loc[1] + container.getHeight();
+                if (!inside) {
+                    finish();
+                    return true;
+                }
+            }
+        }
+
+        return super.dispatchTouchEvent(event);
     }
     
     /**

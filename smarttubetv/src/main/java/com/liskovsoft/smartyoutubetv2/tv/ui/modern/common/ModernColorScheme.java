@@ -1027,6 +1027,7 @@ public final class ModernColorScheme {
     public static Drawable toggleBackground(Context context) {
         StateListDrawable background = new StateListDrawable();
         background.addState(new int[] {android.R.attr.state_focused}, oval(focusedPill(context)));
+        background.addState(new int[] {android.R.attr.state_hovered}, oval(focusedPill(context)));
         background.addState(new int[] {android.R.attr.state_activated}, oval(accent(context)));
         background.addState(new int[] {}, oval(surface10(context)));
         return background;

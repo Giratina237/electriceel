@@ -6,6 +6,7 @@ import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.FocusFinder;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -157,6 +158,16 @@ public class ModernAccountPickerView extends FrameLayout {
         OnFocusChangeListener focusListener = (v, hasFocus) -> updateTile(tile);
         frame.setExtraFocusListener(focusListener);
         settings.setOnFocusChangeListener(focusListener);
+        OnHoverListener hoverListener = (v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_HOVER_ENTER || action == MotionEvent.ACTION_HOVER_EXIT) {
+                post(() -> updateTile(tile));
+            }
+            return false;
+        };
+        tile.setOnHoverListener(hoverListener);
+        frame.setOnHoverListener(hoverListener);
+        settings.setOnHoverListener(hoverListener);
         updateTile(tile);
     }
 
@@ -246,16 +257,26 @@ public class ModernAccountPickerView extends FrameLayout {
         tile.findViewById(R.id.modern_account_settings).setVisibility(View.GONE);
         frame.setOnClickListener(v -> mListener.onAddAccount());
         frame.setExtraFocusListener((v, hasFocus) -> updateTile(tile));
+        OnHoverListener hoverListener = (v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_HOVER_ENTER || action == MotionEvent.ACTION_HOVER_EXIT) {
+                post(() -> updateTile(tile));
+            }
+            return false;
+        };
+        tile.setOnHoverListener(hoverListener);
+        frame.setOnHoverListener(hoverListener);
         updateTile(tile);
     }
 
     /**
-     * Focused account: primary name color and settings button below.
+     * Focused or hovered account: primary name color and settings button below.
      */
     private void updateTile(View tile) {
         View frame = tile.findViewById(R.id.modern_account_avatar_frame);
         View settings = tile.findViewById(R.id.modern_account_settings);
-        boolean active = frame.hasFocus() || settings.hasFocus();
+        boolean active = frame.hasFocus() || settings.hasFocus()
+                || tile.isHovered() || frame.isHovered() || settings.isHovered();
 
         ((TextView) tile.findViewById(R.id.modern_account_name)).setTextColor(
                 active ? ModernColorScheme.textPrimary(getContext()) : ModernColorScheme.textSecondary(getContext()));

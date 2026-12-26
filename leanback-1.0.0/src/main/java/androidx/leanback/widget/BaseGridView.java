@@ -1047,11 +1047,9 @@ public abstract class BaseGridView extends RecyclerView {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        // MOD: Improve touchscreen and mouse support
-        // Force enable touch mode (FOCUS_SCROLL_PAGE)
-        // Also, exclude clicks to avoid miss focus.
-        boolean isClick = event.getAction() == MotionEvent.ACTION_UP && mPrevAction == MotionEvent.ACTION_DOWN;
-        mLayoutManager.setFocusScrollStrategy(isClick || mSkipFirstTouch ? FOCUS_SCROLL_ALIGNED : FOCUS_SCROLL_PAGE);
+        // MOD: Improve touchscreen and air-mouse support
+        // Keep FOCUS_SCROLL_PAGE during touch interaction; dispatchKeyEvent restores mKeyFocusScrollStrategy.
+        mLayoutManager.setFocusScrollStrategy(FOCUS_SCROLL_PAGE);
         mPrevAction = event.getAction();
         mSkipFirstTouch = false;
 

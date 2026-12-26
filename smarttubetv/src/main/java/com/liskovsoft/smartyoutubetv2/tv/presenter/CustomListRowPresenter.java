@@ -3,9 +3,14 @@ package com.liskovsoft.smartyoutubetv2.tv.presenter;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.leanback.widget.ListRow;
 import androidx.leanback.widget.ListRowPresenter;
 import androidx.leanback.widget.RowPresenter;
 import androidx.leanback.widget.VerticalGridView;
+import androidx.recyclerview.widget.RecyclerView;
+import com.liskovsoft.smartyoutubetv2.tv.util.RowContinuation;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
 
 import java.util.Collections;
@@ -13,7 +18,13 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 public class CustomListRowPresenter extends ListRowPresenter {
+    public interface OnRowScrollListener {
+        void onRowScrolled(ListRow row, int lastVisibleIndex);
+    }
+
     private CardHold mHold;
+    @Nullable
+    private OnRowScrollListener mOnRowScrollListener;
     // The lists of the rows that lay out a row past their ends (see onRowViewAttachedToWindow)
     private final Set<VerticalGridView> mPreloadedLists = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -34,12 +45,29 @@ public class CustomListRowPresenter extends ListRowPresenter {
         mHold = hold;
     }
 
+    public void setOnRowScrollListener(@Nullable OnRowScrollListener listener) {
+        mOnRowScrollListener = listener;
+    }
+
     @Override
     protected void initializeRowViewHolder(RowPresenter.ViewHolder holder) {
         super.initializeRowViewHolder(holder);
 
         if (mHold != null) {
             ViewUtil.preloadNextItem(((ViewHolder) holder).getGridView());
+        }
+
+        if (holder instanceof ViewHolder) {
+            ViewHolder listHolder = (ViewHolder) holder;
+            listHolder.getGridView().addOnScrollListener(new RecyclerView.OnScrollListener() {
+                @Override
+                public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                    if (dx != 0 && mOnRowScrollListener != null && listHolder.getRow() instanceof ListRow) {
+                        mOnRowScrollListener.onRowScrolled((ListRow) listHolder.getRow(),
+                                RowContinuation.lastVisiblePosition(recyclerView));
+                    }
+                }
+            });
         }
     }
 

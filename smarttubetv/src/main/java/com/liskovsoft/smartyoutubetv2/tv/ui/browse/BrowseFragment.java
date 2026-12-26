@@ -143,13 +143,14 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView 
                     int newPosition = indexOf(headerId);
 
                     if (getHeadersSupportFragment().getSelectedPosition() != newPosition) {
-                        // touch screen support
-                        getHeadersSupportFragment().setSelectedPosition(newPosition);
-                    } else {
-                        // update section when clicked or pressed
-                        mBrowsePresenter.onSectionFocused((int) headerId);
-                        startHeadersTransitionSafe(false);
+                        // Select and immediately open on the first click (touch / AirRemote support)
+                        mFocusOnContent = true;
+                        setSelectedPosition(newPosition, false);
                     }
+
+                    // update section when clicked or pressed
+                    mBrowsePresenter.onSectionFocused((int) headerId);
+                    startHeadersTransitionSafe(false);
                 }
         );
 

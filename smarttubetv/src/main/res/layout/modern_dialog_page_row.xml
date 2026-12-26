@@ -4,7 +4,6 @@
     android:layout_height="wrap_content"
     android:background="@drawable/modern_dialog_page_row_bg"
     android:focusable="true"
-    android:focusableInTouchMode="true"
     android:gravity="center_vertical"
     android:minHeight="@dimen/modern_dialog_page_row_min_height"
     android:orientation="horizontal"
@@ -49,6 +48,42 @@
             android:layout_height="@dimen/modern_rail_divider"
             android:background="?attr/modernSurface10"
             android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Inline Up / Down buttons for reorderable rows (pointer / AirRemote friendly, non-focusable so D-pad stays unchanged) -->
+    <LinearLayout
+        android:id="@+id/modern_dialog_page_row_reorder_actions"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/modern_dialog_page_row_move_up"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/modern_player_button_bg_grouped"
+            android:clickable="true"
+            android:contentDescription="@string/action_previous"
+            android:focusable="false"
+            android:padding="6dp"
+            android:rotation="-90"
+            android:src="@drawable/modern_ic_chevron_right" />
+
+        <ImageView
+            android:id="@+id/modern_dialog_page_row_move_down"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/modern_player_button_bg_grouped"
+            android:clickable="true"
+            android:contentDescription="@string/action_next"
+            android:focusable="false"
+            android:padding="6dp"
+            android:rotation="90"
+            android:src="@drawable/modern_ic_chevron_right" />
     </LinearLayout>
 
     <!-- The mark of the row: the switch or the checkbox of the panels (Modern.Pref.Switch, modernPrefCheckBoxStyle: on in the

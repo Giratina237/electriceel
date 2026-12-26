@@ -5,6 +5,11 @@
             <solid android:color="?attr/modernFocusedPill" />
         </shape>
     </item>
+    <item android:state_hovered="true">
+        <shape android:shape="oval">
+            <solid android:color="?attr/modernFocusedPill" />
+        </shape>
+    </item>
     <!-- Listening to the voice search -->
     <item android:state_activated="true">
         <shape android:shape="oval">

@@ -3,6 +3,7 @@ package com.liskovsoft.smartyoutubetv2.tv.ui.modern.browse;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -145,6 +146,13 @@ public class ModernSettingsView extends FrameLayout implements ModernSection {
                 mLastIndex = mList.indexOfChild(v);
                 showPreview(item);
             }
+        });
+        row.setOnHoverListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER) {
+                mLastIndex = mList.indexOfChild(v);
+                showPreview(item);
+            }
+            return false;
         });
         return row;
     }
